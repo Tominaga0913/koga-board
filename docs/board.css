@@ -94,6 +94,8 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
   height: auto; line-height: 1.1em; margin-top: 4px; }
 .nnr .kiy.rt .rtn { font-size: 1.35em; line-height: 1em; margin-right: .05em; }
 .nnr .kiy.rt.stale { background: none; color: #bbb; padding: 0; }
+/* 約○分遅れ(赤い帯。「○つ前」の右に並べる) */
+.nnr .kiy.rt.late { background: #e60012; color: #fff; margin-left: .3em; }
 .nnr.t18 .kiy.rt:not(.stale) { font-size: 40px; }
 .nnr.t16 .kiy.rt:not(.stale) { font-size: 36px; }
 

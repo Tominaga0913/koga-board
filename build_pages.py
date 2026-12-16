@@ -127,7 +127,9 @@ def site_days(feed, site, first, last):
         d += timedelta(days=1)
     # 全部の便の「最後の停車順」と「終点」。前の便を走っているバスが、あと何停でここに来るかの計算に使う
     ends = {t: [lst[-1][0], feed.stops.get(lst[-1][1], "")] for t, lst in seqs.items() if lst}
-    return {"routes": routes, "heads": heads, "vias": vias, "trips": trips, "ends": ends, "days": days,
+    # 全部の便の、停車順ごとの予定時刻 [[停車順, 秒], ...]。「約○分遅れ」の計算に使う
+    times = {t: sorted(d.items()) for t, d in (feed.trip_times or {}).items()}
+    return {"routes": routes, "heads": heads, "vias": vias, "trips": trips, "ends": ends, "times": times, "days": days,
             "first": first.isoformat(), "last": last.isoformat()}
 
 

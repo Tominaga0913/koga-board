@@ -34,7 +34,8 @@
     if (!h) return "あと" + mm + "分";
     return mm ? "あと" + h + "時間" + mm + "分" : "あと" + h + "時間";
   };
-  const nowSpan = (m) => '<span class="now' + (m >= 60 ? " long" : "") + '">' + leftText(m) + "</span>";
+  // 「あと1時間○分」「まもなく発車」は長いので、少し小さい文字で1行に収める
+  const nowSpan = (m) => '<span class="now' + (m >= 60 || m <= 0 ? " long" : "") + '">' + leftText(m) + "</span>";
   // 「明日」または「11月24日(月)」
   const dayLabel = (iso, today) => {
     if (iso === addDays(today, 1)) return "明日";
@@ -158,13 +159,29 @@
       })
       .then(() => { rtReady = true; render(); });
   }
-  // この便が、このバス停(停車順 q)の何停前にいるか。{n: 停留所の数} / {stale: true} / null(わからない)
-  function rtStatus(tripId, q) {
+  // ---- 約○分遅れ ----
+  // 便の、停車順 seq の予定時刻(その日の0時からの秒)
+  const schedAt = (tripId, seq) => {
+    const p = ((data.times && data.times[tripId]) || []).find((x) => x[0] === seq);
+    return p ? p[1] : null;
+  };
+  // 運行中の便の遅れ(分)。まだ通過していない「次の停留所」の予定時刻を過ぎていれば、
+  // 少なくともその分は遅れている(授業資料「遅れの求め方」⑤。例: いま14:10、次の予定14:07 → 約3分遅れ)
+  function runningDelay(tripId, passedSeq, nowSec) {
+    const next = ((data.times && data.times[tripId]) || []).find((x) => x[0] > passedSeq);
+    if (!next) return 0;
+    return Math.max(0, Math.floor((nowSec - next[1]) / 60));
+  }
+  const LATE_MIN = 2;   // これより小さい遅れは誤差として出さない
+
+  // この便が、このバス停(停車順 q)の何停前にいるか。
+  // {n: 停留所の数, late: 遅れ(分)} / {stale: true} / null(わからない)
+  function rtStatus(tripId, q, nowSec) {
     if (!rt || !tripId || !q) return null;
     const me = rt.trips[tripId];
     if (!me) return null;
     if (me.seq > 0 && me.seq < 9999) {                       // この便を運行中
-      return me.fresh ? { n: q - me.seq } : { stale: true };
+      return me.fresh ? { n: q - me.seq, late: runningDelay(tripId, me.seq, nowSec) } : { stale: true };
     }
     if (me.seq !== 0 || !me.bus) return null;                // 運行終了、またはバスが決まっていない
     // まだ出発していない便: 同じバスがいま前の便を走っていて、この便がそのバスの「次の便」なら、
@@ -177,13 +194,26 @@
     const end = prev && data.ends && data.ends[prev];
     if (!end) return null;
     const p = rt.trips[prev];
-    return p.fresh ? { n: end[0] - p.seq + (q - 1) } : { stale: true };
+    if (!p.fresh) return { stale: true };
+    // 前の便の遅れのまま終点に着くと、この便の発車がどれだけ遅れるか
+    let late = 0;
+    const prevEnd = schedAt(prev, end[0]);
+    const myFirst = ((data.times && data.times[tripId]) || [])[0];
+    if (prevEnd !== null && myFirst) {
+      const arrive = prevEnd + runningDelay(prev, p.seq, nowSec) * 60;
+      late = Math.max(0, Math.floor((arrive - myFirst[1]) / 60));
+    }
+    return { n: end[0] - p.seq + (q - 1), late: late };
   }
   const rtText = (s) => {
     if (!s) return "";
     if (s.stale) return '<span class="kiy rt stale">位置情報なし</span>';
     if (s.n <= 0) return '<span class="kiy rt">発車しました</span>';
-    return '<span class="kiy rt"><span class="rtn">' + s.n + "</span>つ前の停留所を通過</span>";
+    const late = s.late >= LATE_MIN;
+    // 横長(2列)は欄が狭いので、遅れを出すときは「○つ前を通過」と短くする
+    const words = late && C.template === 18 ? "つ前を通過" : "つ前の停留所を通過";
+    return '<span class="kiy rt"><span class="rtn">' + s.n + "</span>" + words + "</span>" +
+      (late ? '<span class="kiy rt late">約<span class="rtn">' + s.late + "</span>分遅れ</span>" : "");
   };
 
   // ---------- コガバス(青柳・コスモス館・JR古賀駅) ----------
@@ -212,6 +242,11 @@
     const found = [];
     (data.days[now.date] || []).forEach(([sec, r, h, v, t, q]) => {
       if (sec >= now.sec) found.push([sec, r, h, v, t, q]);
+      // 予定時刻を過ぎていても、位置情報でまだこのバス停の手前にいる(遅れている)便は消さずに出す
+      else if (sec >= now.sec - 3600) {
+        const s = rtStatus(data.trips && data.trips[t], q, now.sec);
+        if (s && !s.stale && s.n >= 1) found.push([sec, r, h, v, t, q]);
+      }
     });
     (data.days[addDays(now.date, -1)] || []).forEach(([sec, r, h, v, t, q]) => {
       if (sec >= 86400 && sec - 86400 >= now.sec) found.push([sec - 86400, r, h, v, t, q]);
@@ -221,7 +256,7 @@
       time: fmt(sec), route: data.routes[r], dest: data.heads[h],
       via: (data.vias && data.vias[v]) || "",
       minutes: Math.max(0, Math.floor((sec - now.sec) / 60)),
-      rt: rtStatus(data.trips && data.trips[t], q),
+      rt: rtStatus(data.trips && data.trips[t], q, now.sec),
     }));
   }
 

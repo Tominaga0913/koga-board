@@ -22,6 +22,7 @@ class Feed:
     calendar_dates: dict   # (service_id, YYYYMMDD) -> 1(追加) or 2(運休)
     trip_stops: dict = None  # trip_id -> [stop_id, ...] 停車順(経由するバス停の表示に使う)
     trip_seqs: dict = None   # trip_id -> [(stop_sequence, stop_id), ...] 停車順(何停前の計算に使う)
+    trip_times: dict = None  # trip_id -> {stop_sequence: 秒} 各停留所の予定時刻(遅れの計算に使う)
 
 
 def _read_csv(zf, name):
@@ -66,6 +67,11 @@ def load_feed(zip_path):
         for r in rows:
             order.setdefault(r["trip_id"], []).append((int(r.get("stop_sequence") or 0), r["stop_id"]))
         trip_seqs = {t: sorted(lst) for t, lst in order.items()}
+        trip_times = {}
+        for r in rows:
+            sec = parse_time(r.get("departure_time")) or parse_time(r.get("arrival_time"))
+            if sec is not None:
+                trip_times.setdefault(r["trip_id"], {})[int(r.get("stop_sequence") or 0)] = sec
         trip_stops = {t: [s for _, s in lst] for t, lst in trip_seqs.items()}
         stop_times = {}
         for r in rows:
@@ -90,7 +96,7 @@ def load_feed(zip_path):
             (r["service_id"], r["date"]): int(r["exception_type"])
             for r in _read_csv(zf, "calendar_dates.txt")
         }
-    return Feed(stops, routes, trips, stop_times, calendar, calendar_dates, trip_stops, trip_seqs)
+    return Feed(stops, routes, trips, stop_times, calendar, calendar_dates, trip_stops, trip_seqs, trip_times)
 
 
 def is_running(feed, service_id, d: date):
