@@ -9,7 +9,8 @@
  * 返す形:
  * {
  *   "ok": true, "date": "2026-12-15", "time": "13:46:51",
- *   "trips": { "通年_13時43分_系統1005_9便": {"bus": "1568S", "seq": 3, "fresh": true, "end": "コスモス館", "start": "13:43"}, ... }
+ *   "trips": { "通年_13時43分_系統1005_9便": {"bus": "1568S", "seq": 3, "fresh": true, "end": "コスモス館", "start": "13:43"}, ... },
+ *   "buses": [ {"bus": "1568S", "lat": 33.73, "lon": 130.47, "time": "13:46", "fresh": true}, ... ]
  * }
  *   seq   … 通過した停留所の順番(GTFS の stop_sequence と同じ)。0 = まだ出発していない、9999 = 運行終了
  *   fresh … そのバスの位置が10分以内に届いているか(false なら「情報なし」として扱う)
@@ -94,8 +95,30 @@ try {
             'start' => $r['start'],          // 始発の時刻 "14:14"(同じバスの次の便を見分けるのに使う)
         ];
     }
+    // バスの現在位置(地図のページ map.html で使う)。今日位置が届いたバスだけ
+    $sql = "SELECT bus_number, bus_lat, bus_lon, to_char(bus_time, 'HH24:MI') AS t,
+                   (bus_time > LOCALTIMESTAMP - CAST(:fresh AS integer) * INTERVAL '1 minute') AS fresh
+            FROM   latest_location
+            WHERE  agency_id = :agency AND bus_time >= CURRENT_DATE
+            ORDER BY bus_number";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([':fresh' => FRESH_MINUTES, ':agency' => AGENCY_ID]);
+    $buses = [];
+    foreach ($stmt as $r) {
+        if ($r['bus_lat'] === null || $r['bus_lon'] === null) {
+            continue;
+        }
+        $buses[] = [
+            'bus'   => $r['bus_number'],
+            'lat'   => (float)$r['bus_lat'],
+            'lon'   => (float)$r['bus_lon'],
+            'time'  => $r['t'],              // 位置が届いた時刻 "15:10"
+            'fresh' => (bool)$r['fresh'],
+        ];
+    }
+
     $now = $pdo->query("SELECT to_char(LOCALTIMESTAMP, 'YYYY-MM-DD') AS d, to_char(LOCALTIMESTAMP, 'HH24:MI:SS') AS t")->fetch();
-    $body = ['ok' => true, 'date' => $now['d'], 'time' => $now['t'], 'trips' => $trips];
+    $body = ['ok' => true, 'date' => $now['d'], 'time' => $now['t'], 'trips' => $trips, 'buses' => $buses];
     @file_put_contents($cacheFile, json_encode($body, JSON_UNESCAPED_UNICODE), LOCK_EX);
     reply($body);
 } catch (PDOException $e) {

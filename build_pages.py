@@ -144,6 +144,46 @@ def yatabi_data():
     }
 
 
+def map_data():
+    """地図のページ(map.html)用: 路線の形・バス停の位置・便の行先。GTFS の zip から直接読む。"""
+    import csv
+    import io
+    import zipfile
+
+    with zipfile.ZipFile(koga_zip()) as z:
+        read = lambda n: list(csv.DictReader(io.TextIOWrapper(z.open(n), "utf-8-sig")))
+        stops, routes, trips, shapes_rows = read("stops.txt"), read("routes.txt"), read("trips.txt"), read("shapes.txt")
+
+    rname = {r["route_id"]: r.get("route_short_name") or r.get("route_long_name") or r["route_id"] for r in routes}
+    # 路線の色(GTFS に色がなければ、路線ごとに見分けやすい色を順につける)
+    palette = ["#0068b7", "#f08300", "#8e44ad", "#16a085"]
+    rcolor = {r["route_id"]: "#" + r["route_color"] if r.get("route_color") else palette[i % len(palette)]
+              for i, r in enumerate(routes)}
+    pts = {}
+    for s in shapes_rows:
+        pts.setdefault(s["shape_id"], []).append(
+            (int(s["shape_pt_sequence"]), round(float(s["shape_pt_lat"]), 6), round(float(s["shape_pt_lon"]), 6)))
+    shape_route = {}
+    for t in trips:
+        shape_route.setdefault(t.get("shape_id", ""), t["route_id"])
+    lines = [{"route": rname[shape_route[sid]], "color": rcolor[shape_route[sid]],
+              "pts": [[la, lo] for _, la, lo in sorted(p)]}
+             for sid, p in pts.items() if sid in shape_route]
+    # 同じ名前のバス停(のりば違い)は1つにまとめる
+    seen = {}
+    for s in stops:
+        seen.setdefault(s["stop_name"], [s["stop_name"], round(float(s["stop_lat"]), 6), round(float(s["stop_lon"]), 6)])
+    places = {"aoyagi": SITES["aoyagi"], "cosmos": SITES["cosmos"], "koga": SITES["koga_station"]}
+    return {
+        "realtime": REALTIME_URL,
+        "lines": lines,
+        "stops": list(seen.values()),
+        # 発車標を置いている場所(地図で目立たせる)
+        "signs": [[site["place"], site["stop"]] for site in places.values()],
+        "trips": {t["trip_id"]: [rname[t["route_id"]], t.get("trip_headsign", "")] for t in trips},
+    }
+
+
 def asset_version():
     """board.js / board.css の中身から作る版番号。変えるとURLが変わり、ブラウザが古いものを使い回さない。"""
     import hashlib
@@ -201,6 +241,10 @@ def main():
     (DOCS / "yatabi.html").write_text(
         page_html("yatabi", f'{YATABI["place"]} 乗り継ぎ案内', conf), encoding="utf-8")
     links.insert(0, ("yatabi", YATABI["place"]))
+
+    (DATA / "map.json").write_text(
+        json.dumps(map_data(), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    links.append(("map", "バスの現在位置(地図)"))
 
     items = "".join(f'<li><a href="{n}.html">{p}</a></li>' for n, p in links)
     (DOCS / "index.html").write_text(f"""<!doctype html>
