@@ -1,0 +1,9 @@
+; realtime.php が XAMPP で使う、研究室DBの接続情報の見本。
+; これをコピーして C:\xampp\secret\db.ini に置き、値を書き換える(htdocs の外。GitHub・Slack に上げない)。
+; secret フォルダは自分で作る。メモ帳で保存するときは、ファイルの種類を「すべてのファイル」にする。
+; クラウド(Render)では、このファイルの代わりに環境変数 PGHOST / PGPORT / PGDATABASE / PGUSER / PGPASSWORD を設定する。
+host = DBサーバーのIPアドレス
+port = 5432
+dbname = データベース名
+user = ユーザー名
+password = "パスワード"

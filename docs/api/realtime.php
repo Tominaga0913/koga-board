@@ -3,8 +3,8 @@
  * コガバスの「いまどこまで進んだか」を JSON で返す(発車標の board.js が30秒ごとに読む)。
  *
  * 研究室DBの ro_trip(便ごとの通過記録)と latest_location(バスの最新位置)を読む。
- * DBの接続情報は同じフォルダの config.local.php に書く(GitHub には上げない。.gitignore 済み)。
- * 書き方は config.sample.php を見る。
+ * DBの接続情報はこのファイルには書かない。XAMPP では C:\xampp\secret\db.ini(htdocs の外)、
+ * クラウドでは環境変数から読む(下の「接続情報」のところ)。db.ini の書き方は db.ini.sample を見る。
  *
  * 返す形:
  * {
@@ -36,10 +36,12 @@ if (is_file($cacheFile) && time() - filemtime($cacheFile) < CACHE_SECONDS) {
     exit;
 }
 
-// 接続情報は config.local.php(XAMPP で動かすとき)か、環境変数(Render などのクラウドで動かすとき)から読む
-$configFile = __DIR__ . '/config.local.php';
-if (is_file($configFile)) {
-    $c = require $configFile;
+// 接続情報は PHP に書かない(授業資料「接続情報は PHP に書かない」のとおり)。
+//  ・XAMPP: htdocs の外の C:\xampp\secret\db.ini(GitHub・Slack に上げない)
+//  ・クラウド(Render): サービスの「環境変数」PGHOST / PGPORT / PGDATABASE / PGUSER / PGPASSWORD
+$iniFile = getenv('DB_INI') ?: 'C:/xampp/secret/db.ini';
+if (is_file($iniFile)) {
+    $c = parse_ini_file($iniFile, false, INI_SCANNER_RAW);
 } elseif (getenv('PGHOST')) {
     $c = [
         'host'     => getenv('PGHOST'),
@@ -50,7 +52,7 @@ if (is_file($configFile)) {
         'sslmode'  => getenv('PGSSLMODE') ?: '',
     ];
 } else {
-    reply(['ok' => false, 'error' => '接続情報がありません(config.local.php か環境変数 PGHOST など)'], 503);
+    reply(['ok' => false, 'error' => '接続情報がありません(C:\\xampp\\secret\\db.ini か環境変数 PGHOST など)'], 503);
 }
 
 try {
