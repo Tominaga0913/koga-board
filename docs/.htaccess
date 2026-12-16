@@ -1,0 +1,7 @@
+# XAMPP(Apache)で動かすときの設定。GitHub Pages では使われない。
+# ページ(HTML)は毎回新しいものを読ませる(切り替えのたびに古いページを使い回さないように)
+<IfModule mod_headers.c>
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

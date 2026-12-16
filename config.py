@@ -11,6 +11,11 @@ REFRESH_SECONDS = 15
 NOTICES_CSV_URL = ("https://docs.google.com/spreadsheets/d/e/2PACX-1vQItsOSTgP1brgABVPuwHZQjiBy3YMOAloMcljw5fCzxisfY6kk"
                    "-g_VTPPZiaW2iY1N16POiwYuyjcn/pub?gid=0&single=true&output=csv")
 
+# バスの現在位置(何停前)を返す PHP の URL(ページからの相対パス)。
+# XAMPP などで PHP が動く場所に置いたときだけ使える。読めなければ時刻表どおりに表示する。
+# 空にすると、リアルタイム表示を使わない。
+REALTIME_URL = "api/realtime.php"
+
 # 青柳・コスモス館・古賀駅(コガバス + 西鉄バスの切り替え表示)
 # stop          : コガバスのバス停名(GTFSの stop_name と同じ文字)
 # routes        : 表示するコガバスの路線名

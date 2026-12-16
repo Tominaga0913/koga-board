@@ -1,0 +1,6 @@
+# パスワード入りのファイルはクラウドに送らない
+docs/api/config.local.php
+.git
+__pycache__
+data
+logs

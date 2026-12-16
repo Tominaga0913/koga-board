@@ -104,17 +104,86 @@
   const get = (url, parse) => fetch(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" })
     .then((r) => (r.ok ? r.text() : Promise.reject(r.status))).then(parse);
   let sheetList = [], textList = [];
+  // 西鉄の画面と切り替えるたびにページを開き直すので、最後に読めたお知らせをブラウザに覚えておき、
+  // 開いた瞬間からそれを出す(スプレッドシートを読み終わるのを待たない)。場所ごとに分けて覚える。
+  const NOTICE_KEY = "koga-board-notices-" + C.area;
+  let noticesReady = false;
+  try {
+    const saved = JSON.parse(localStorage.getItem(NOTICE_KEY) || "null");
+    if (saved && Date.now() - saved.at < 24 * 3600 * 1000) {
+      sheetList = saved.sheet || []; textList = saved.text || [];
+      notices = sheetList.concat(textList); noticesReady = true;
+    }
+  } catch (e) { /* 覚えておけない環境でも動く */ }
   function loadNotices() {
     const jobs = [get("notices.txt", fromText).then((l) => { textList = l; }).catch(() => {})];
     // 読めなかったときは前のお知らせのまま(ネットが一瞬切れても消えない)
     if (C.noticesCsv) jobs.push(get(C.noticesCsv, fromSheet).then((l) => { sheetList = l; }).catch(() => {}));
-    Promise.all(jobs).then(() => { notices = sheetList.concat(textList); render(); });
+    Promise.all(jobs).then(() => {
+      notices = sheetList.concat(textList); noticesReady = true;
+      try { localStorage.setItem(NOTICE_KEY, JSON.stringify({ at: Date.now(), sheet: sheetList, text: textList })); } catch (e) { /* よい */ }
+      render();
+    });
   }
   const noticeHtml = (extra) => {
     const items = (extra ? [extra] : []).concat(notices);
     if (!items.length) return "";
     return '<table class="msg">' + items.map((s) =>
       "<tr><th>お知らせ</th><td>" + esc(s) + "</td></tr>").join("") + "</table>";
+  };
+
+  // ---------- リアルタイム情報(何停前) ----------
+  // C.realtime(api/realtime.php)を30秒ごとに読む。研究室DBの ro_trip から、
+  // 便ごとに「何番目の停留所まで通過したか(seq)」が届く。読めないときは時刻表どおりに表示する。
+  // 西鉄の画面と切り替えるたびにページを開き直すので、最後に読めた情報をブラウザに覚えておき、
+  // 開いた瞬間からそれで表示する(PHP が DB に問い合わせる1秒近くを待たずに済む)。
+  const RT_KEY = "koga-board-realtime", RT_KEEP_MS = 120000;
+  let rt = null, rtFailed = false, rtReady = !C.realtime || C.kind !== "koga";
+  try {
+    const saved = JSON.parse(localStorage.getItem(RT_KEY) || "null");
+    if (saved && Date.now() - saved.at < RT_KEEP_MS) { rt = saved; rtReady = true; }
+  } catch (e) { /* 覚えておけない環境でも動く */ }
+  function loadRealtime() {
+    if (!C.realtime) return;
+    fetch(C.realtime + "?t=" + Date.now(), { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((j) => {
+        if (!j || !j.ok) throw new Error("no data");
+        rt = { trips: j.trips || {}, at: Date.now() }; rtFailed = false;
+        try { localStorage.setItem(RT_KEY, JSON.stringify(rt)); } catch (e) { /* 覚えられなくてもよい */ }
+      })
+      .catch(() => {
+        // 一瞬読めなかっただけなら前の情報を使い、2分以上読めなければ「情報なし」にする
+        if (!rt || Date.now() - rt.at > RT_KEEP_MS) { rt = null; rtFailed = true; }
+      })
+      .then(() => { rtReady = true; render(); });
+  }
+  // この便が、このバス停(停車順 q)の何停前にいるか。{n: 停留所の数} / {stale: true} / null(わからない)
+  function rtStatus(tripId, q) {
+    if (!rt || !tripId || !q) return null;
+    const me = rt.trips[tripId];
+    if (!me) return null;
+    if (me.seq > 0 && me.seq < 9999) {                       // この便を運行中
+      return me.fresh ? { n: q - me.seq } : { stale: true };
+    }
+    if (me.seq !== 0 || !me.bus) return null;                // 運行終了、またはバスが決まっていない
+    // まだ出発していない便: 同じバスがいま前の便を走っていて、この便がそのバスの「次の便」なら、
+    // 「前の便の終点までの残り」+「この便の始発からこのバス停まで」を数える
+    const ids = Object.keys(rt.trips).filter((id) => rt.trips[id].bus === me.bus);
+    const nextId = ids.filter((id) => rt.trips[id].seq === 0)
+      .sort((a, b) => String(rt.trips[a].start).localeCompare(String(rt.trips[b].start)))[0];
+    if (nextId !== tripId) return null;                      // 2便以上あと(間に別の便がある)
+    const prev = ids.find((id) => rt.trips[id].seq > 0 && rt.trips[id].seq < 9999);
+    const end = prev && data.ends && data.ends[prev];
+    if (!end) return null;
+    const p = rt.trips[prev];
+    return p.fresh ? { n: end[0] - p.seq + (q - 1) } : { stale: true };
+  }
+  const rtText = (s) => {
+    if (!s) return "";
+    if (s.stale) return '<span class="kiy rt stale">位置情報なし</span>';
+    if (s.n <= 0) return '<span class="kiy rt">発車しました</span>';
+    return '<span class="kiy rt"><span class="rtn">' + s.n + "</span>つ前の停留所を通過</span>";
   };
 
   // ---------- コガバス(青柳・コスモス館・JR古賀駅) ----------
@@ -141,17 +210,18 @@
   // 今日のダイヤと、深夜をまたぐ前日のダイヤ(25:10 など)の両方から、今より後の発車を集める
   function nextKoga(now, limit) {
     const found = [];
-    (data.days[now.date] || []).forEach(([sec, r, h, v]) => {
-      if (sec >= now.sec) found.push([sec, r, h, v]);
+    (data.days[now.date] || []).forEach(([sec, r, h, v, t, q]) => {
+      if (sec >= now.sec) found.push([sec, r, h, v, t, q]);
     });
-    (data.days[addDays(now.date, -1)] || []).forEach(([sec, r, h, v]) => {
-      if (sec >= 86400 && sec - 86400 >= now.sec) found.push([sec - 86400, r, h, v]);
+    (data.days[addDays(now.date, -1)] || []).forEach(([sec, r, h, v, t, q]) => {
+      if (sec >= 86400 && sec - 86400 >= now.sec) found.push([sec - 86400, r, h, v, t, q]);
     });
     found.sort((a, b) => a[0] - b[0]);
-    return found.slice(0, limit).map(([sec, r, h, v]) => ({
+    return found.slice(0, limit).map(([sec, r, h, v, t, q]) => ({
       time: fmt(sec), route: data.routes[r], dest: data.heads[h],
       via: (data.vias && data.vias[v]) || "",
       minutes: Math.max(0, Math.floor((sec - now.sec) / 60)),
+      rt: rtStatus(data.trips && data.trips[t], q),
     }));
   }
 
@@ -160,8 +230,9 @@
     if (end) count -= 1;
     deps.slice(0, count).forEach((d) => {
       html += '<tr><td class="gyo bin">' + esc(d.route) + "</td>" +
-        '<td class="gyo"><span class="yki">' + esc(d.dest) + '</span><br/><span class="kiy">' +
-        (d.via ? esc(d.via) + " 経由" : "&#12288;") + "</span></td>" +
+        '<td class="gyo"><span class="yki">' + esc(d.dest) + "</span><br/>" +
+        // バスの位置がわかる便は「○つ前の停留所を通過」、わからない便は経由するバス停
+        (d.rt ? rtText(d.rt) : '<span class="kiy">' + (d.via ? esc(d.via) + " 経由" : "&#12288;") + "</span>") + "</td>" +
         '<td class="gyo txtct"><span class="jkn">' + d.time + "</span><br/>" + nowSpan(d.minutes) + "</td></tr>";
     });
     for (let i = deps.length; i < count; i++) {
@@ -190,6 +261,7 @@
       : '<tr><td class="va_top">' + kogaList(deps, perCol, "left", end) + "</td></tr>";
     let note = "";
     if (now.date > data.last) note = '<div class="credit">※ 時刻表データの期限が切れています。新しい時刻表に更新してください。</div>';
+    if (C.realtime && rtFailed) note += '<div class="credit">※ バスの位置情報を取得できないため、時刻表どおりに表示しています。</div>';
     board.innerHTML = '<div class="nnr t' + C.template + '" data-w="' + (wide ? 1920 : 1280) + '">' +
       '<table class="disp">' + head + body + "</table>" + noticeHtml() + note +
       '<div class="credit">時刻表データ出典: 古賀市「コガバス」GTFS-JP(CC BY 4.0)</div></div>';
@@ -283,7 +355,8 @@
   }
 
   function render() {
-    if (!data) return;
+    // 位置情報・お知らせを待っている間は出さない(経由の表示やお知らせなしの画面をちらっと出さない)
+    if (!data || !rtReady || !noticesReady) return;
     if (C.kind === "yatabi") renderYatabi(); else renderKoga();
     fit();
   }
@@ -378,6 +451,14 @@
   }
   load();
   loadNotices();
+  // 覚えているお知らせがない最初の1回も、待つのは1.5秒まで
+  setTimeout(() => { if (!noticesReady) { noticesReady = true; render(); } }, 1500);
+  if (C.kind === "koga" && C.realtime) {
+    loadRealtime();
+    // 覚えている情報がない最初の1回も、待つのは1.5秒まで(それ以上は時刻表で先に出す)
+    setTimeout(() => { if (!rtReady) { rtReady = true; render(); } }, 1500);
+    setInterval(loadRealtime, 30 * 1000);  // バスの位置は30秒ごとに読み直す
+  }
   setInterval(render, REFRESH_MS);
   setInterval(load, 6 * 3600 * 1000);   // 時刻表の更新(Push)を6時間ごとに取り込む
   setInterval(loadNotices, 60 * 1000);  // お知らせは1分ごとに読み直す

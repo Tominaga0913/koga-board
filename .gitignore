@@ -220,3 +220,6 @@ __marimo__/
 # start.bat が作るログとURL
 logs/
 urls.txt
+
+# DBの接続情報(パスワード入り)は GitHub に上げない
+docs/api/config.local.php

@@ -12,7 +12,7 @@ import json
 from datetime import date, timedelta
 from pathlib import Path
 
-from config import NOTICES_CSV_URL, SITES, SWITCH_SECONDS, YATABI
+from config import NOTICES_CSV_URL, REALTIME_URL, SITES, SWITCH_SECONDS, YATABI
 from departures import is_running, load_feed, stop_ids_by_name
 from timetable import find_csv, load_buses, load_holidays, load_trains
 
@@ -86,14 +86,21 @@ def via_text(feed, trip_id, stop_ids, budget):
 
 
 def site_days(feed, site, first, last):
-    """日付ごとの発車一覧。{日付: [[秒, 路線番号, 行き先番号, 経由番号], ...]}。
+    """日付ごとの発車一覧。{日付: [[秒, 路線番号, 行き先番号, 経由番号, 便番号, 停車順], ...]}。
 
     秒はその日の0時から(25:10 のような24時超えもそのまま)。ブラウザ側で前日分の24時超えも見る。
+    便番号は trips(GTFSの trip_id)の何番目か、停車順はこの便でこのバス停が何番目か(stop_sequence)。
+    研究室DBの ro_trip の passed_sequence と比べて「何停前」を出すのに使う。
     """
     ids = stop_ids_by_name(feed, site["stop"])
+    id_set = set(ids)
     budget = VIA_CHARS.get(site.get("nnr_template"), 18)
-    routes, heads, vias, days = [], [], [], {}
+    routes, heads, vias, trips, days = [], [], [], [], {}
     via_cache = {}
+    seqs = feed.trip_seqs or {}
+
+    def seq_here(trip_id):
+        return next((q for q, s in seqs.get(trip_id, []) if s in id_set), 0)
 
     def index(lst, v):
         if v not in lst:
@@ -114,11 +121,13 @@ def site_days(feed, site, first, last):
                 if trip_id not in via_cache:
                     via_cache[trip_id] = via_text(feed, trip_id, set(ids), budget)
                 rows.append([sec, index(routes, route), index(heads, trip["headsign"] or route),
-                             index(vias, via_cache[trip_id])])
+                             index(vias, via_cache[trip_id]), index(trips, trip_id), seq_here(trip_id)])
         if rows:
             days[d.isoformat()] = sorted(rows)
         d += timedelta(days=1)
-    return {"routes": routes, "heads": heads, "vias": vias, "days": days,
+    # 全部の便の「最後の停車順」と「終点」。前の便を走っているバスが、あと何停でここに来るかの計算に使う
+    ends = {t: [lst[-1][0], feed.stops.get(lst[-1][1], "")] for t, lst in seqs.items() if lst}
+    return {"routes": routes, "heads": heads, "vias": vias, "trips": trips, "ends": ends, "days": days,
             "first": first.isoformat(), "last": last.isoformat()}
 
 
@@ -133,8 +142,18 @@ def yatabi_data():
     }
 
 
+def asset_version():
+    """board.js / board.css の中身から作る版番号。変えるとURLが変わり、ブラウザが古いものを使い回さない。"""
+    import hashlib
+    h = hashlib.md5()
+    for f in ("board.js", "board.css"):
+        h.update((DOCS / f).read_bytes())
+    return h.hexdigest()[:8]
+
+
 def page_html(name, title, conf):
     """各ページのHTML。中身は board.js が作る。"""
+    v = asset_version()
     return f"""<!doctype html>
 <html lang="ja" translate="no">
 <head>
@@ -142,12 +161,12 @@ def page_html(name, title, conf):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="google" content="notranslate">
 <title>{title}</title>
-<link rel="stylesheet" href="board.css">
+<link rel="stylesheet" href="board.css?v={v}">
 </head>
 <body class="notranslate">
 <div id="board"></div>
 <script>window.BOARD = {json.dumps(conf, ensure_ascii=False)};</script>
-<script src="board.js"></script>
+<script src="board.js?v={v}"></script>
 </body>
 </html>
 """
@@ -166,7 +185,8 @@ def main():
             json.dumps(site_days(feed, site, first, last), ensure_ascii=False, separators=(",", ":")),
             encoding="utf-8")
         conf = {"kind": "koga", "data": f"data/{name}.json", "stop": site["stop"], "area": AREAS[name], "noticesCsv": NOTICES_CSV_URL,
-                "template": site["nnr_template"], "nnr": site["nishitetsu_url"], "sec": SWITCH_SECONDS}
+                "template": site["nnr_template"], "nnr": site["nishitetsu_url"], "sec": SWITCH_SECONDS,
+                "realtime": REALTIME_URL}
         title = f'{site["place"]} 発車案内'
         (DOCS / f"{name}.html").write_text(page_html(name, title, conf), encoding="utf-8")
         links.append((name, site["place"]))
