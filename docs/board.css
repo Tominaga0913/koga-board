@@ -96,6 +96,14 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 .nnr .kiy.rt.stale { background: none; color: #bbb; padding: 0; }
 /* 約○分遅れ(赤い帯。「○つ前」の右に並べる) */
 .nnr .kiy.rt.late { background: #e60012; color: #fff; margin-left: .3em; }
+/* 到着見込み(遅れているときだけ、所定時刻の下に出す) */
+.nnr .est { display: inline-block; background: #e60012; color: #fff; font-weight: bold;
+  line-height: 1.15em; padding: 0 .25em; border-radius: .12em; white-space: nowrap; }
+/* 3行になるので、所定時刻を少し小さくして枠に収める */
+.nnr.t18 td.delayed .jkn { font-size: 50px; }
+.nnr.t18 .est { font-size: 30px; }
+.nnr.t16 td.delayed .jkn { font-size: 46px; }
+.nnr.t16 .est { font-size: 26px; }
 .nnr.t18 .kiy.rt:not(.stale) { font-size: 40px; }
 .nnr.t16 .kiy.rt:not(.stale) { font-size: 36px; }
 

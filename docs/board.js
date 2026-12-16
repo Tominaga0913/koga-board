@@ -252,12 +252,19 @@
       if (sec >= 86400 && sec - 86400 >= now.sec) found.push([sec - 86400, r, h, v, t, q]);
     });
     found.sort((a, b) => a[0] - b[0]);
-    return found.slice(0, limit).map(([sec, r, h, v, t, q]) => ({
-      time: fmt(sec), route: data.routes[r], dest: data.heads[h],
-      via: (data.vias && data.vias[v]) || "",
-      minutes: Math.max(0, Math.floor((sec - now.sec) / 60)),
-      rt: rtStatus(data.trips && data.trips[t], q, now.sec),
-    }));
+    return found.slice(0, limit).map(([sec, r, h, v, t, q]) => {
+      const rs = rtStatus(data.trips && data.trips[t], q, now.sec);
+      // 到着見込み = 所定時刻 + 遅れ(資料32ページ「到着見込み」)。遅れが小さいときは所定時刻どおりとみなす
+      const late = rs && !rs.stale && rs.n >= 1 && rs.late >= LATE_MIN ? rs.late : 0;
+      const est = sec + late * 60;
+      return {
+        time: fmt(sec), route: data.routes[r], dest: data.heads[h],
+        via: (data.vias && data.vias[v]) || "",
+        est: late ? fmt(est) : "",
+        minutes: Math.max(0, Math.floor((est - now.sec) / 60)),
+        rt: rs,
+      };
+    });
   }
 
   function kogaRows(deps, count, end) {
@@ -268,7 +275,10 @@
         '<td class="gyo"><span class="yki">' + esc(d.dest) + "</span><br/>" +
         // バスの位置がわかる便は「○つ前の停留所を通過」、わからない便は経由するバス停
         (d.rt ? rtText(d.rt) : '<span class="kiy">' + (d.via ? esc(d.via) + " 経由" : "&#12288;") + "</span>") + "</td>" +
-        '<td class="gyo txtct"><span class="jkn">' + d.time + "</span><br/>" + nowSpan(d.minutes) + "</td></tr>";
+        '<td class="gyo txtct' + (d.est ? " delayed" : "") + '"><span class="jkn">' + d.time + "</span><br/>" +
+        // 遅れているときは、所定時刻の下に到着見込みを出し、「あと○分」も見込みの時刻で数える
+        (d.est ? '<span class="est">見込 ' + d.est + "</span><br/>" : "") +
+        nowSpan(d.minutes) + "</td></tr>";
     });
     for (let i = deps.length; i < count; i++) {
       html += '<tr class="pad"><td class="gyo bin"></td><td class="gyo"></td><td class="gyo txtct"></td></tr>';
