@@ -145,35 +145,54 @@ def yatabi_data():
 
 
 def line_data(route_names):
-    """時刻表の右側の「路線図」(バス停を一列に並べた図)用のデータ。
-    {"stops": [左から順のバス停名], "pats": {終点の名前: [その向きの便が止まる順のバス停名]}}"""
+    """発車標の「路線図」(バス停を一列に並べた図)用のデータ。
+    {"stops": [左から順のバス停名], "pats": [[便の止まる順のバス停名], ...], "trips": {便: pats の番号},
+     "multi": 2路線以上をつないだか}
+    2路線が同じバス停で終わるとき(コスモス館の JR古賀線と小竹線など)は、そこを真ん中にして1本につなぐ。"""
     import csv
     import io
     import zipfile
-    from collections import Counter
 
     with zipfile.ZipFile(koga_zip()) as z:
         read = lambda n: list(csv.DictReader(io.TextIOWrapper(z.open(n), "utf-8-sig")))
         stops, routes, trips, stop_times = read("stops.txt"), read("routes.txt"), read("trips.txt"), read("stop_times.txt")
     rname = {r["route_id"]: r.get("route_short_name") or r.get("route_long_name") or r["route_id"] for r in routes}
     name = {s["stop_id"]: s["stop_name"] for s in stops}
-    want = {t["trip_id"] for t in trips if rname[t["route_id"]] in route_names}
+    route_of = {t["trip_id"]: rname[t["route_id"]] for t in trips if rname[t["route_id"]] in route_names}
     order = {}
     for st in stop_times:
-        if st["trip_id"] in want:
+        if st["trip_id"] in route_of:
             order.setdefault(st["trip_id"], []).append((int(st["stop_sequence"]), name.get(st["stop_id"], "")))
-    # 終点ごとに、いちばん多い止まり方を使う
-    count = Counter(tuple(n for _, n in sorted(lst)) for lst in order.values())
-    pats = {}
-    for p, _ in count.most_common():
-        pats.setdefault(p[-1], list(p))
-    if not pats:
+    if not order:
         return None
-    # 並べる順: 最初の向きの止まり方(JR古賀線なら 左 JR古賀駅東口 → 右 コスモス館)
-    first = max(pats.values(), key=len)
-    # この路線の便と、その便の終点(同じ終点でも、ほかの路線の便を路線図に出さないように)
-    trip_end = {t: sorted(lst)[-1][1] for t, lst in order.items()}
-    return {"stops": first, "pats": pats, "trips": trip_end}
+    trip_pat = {t: tuple(n for _, n in sorted(lst)) for t, lst in order.items()}
+
+    # 路線ごとの並び: いちばん多くのバス停に止まる便の止まり方
+    lines = []
+    for r in route_names:
+        ps = [p for t, p in trip_pat.items() if route_of[t] == r]
+        if ps:
+            lines.append(list(max(ps, key=len)))
+    stops_line = lines[0]
+    # 1路線のときの左右は毎回同じになるようにする(JR古賀線なら 左 JR古賀駅東口 → 右 コスモス館)
+    if stops_line[-1] < stops_line[0]:
+        stops_line = stops_line[::-1]
+    if len(lines) >= 2:
+        a, b = lines[0], lines[1]
+        # 同じバス停で終わる(始まる)向きにそろえて、つなぐ: a の終わり = b の始まり
+        joined = None
+        for aa in (a, a[::-1]):
+            for bb in (b, b[::-1]):
+                if joined is None and aa[-1] == bb[0]:
+                    joined = aa + bb[1:]
+        if joined:
+            # 1つ目の路線(コスモス館なら JR古賀線)を右側にする
+            stops_line = joined[::-1]
+
+    pats = sorted(set(trip_pat.values()))
+    index = {p: i for i, p in enumerate(pats)}
+    return {"stops": stops_line, "pats": [list(p) for p in pats],
+            "trips": {t: index[p] for t, p in trip_pat.items()}, "multi": len(lines) >= 2}
 
 
 def map_data():
@@ -247,7 +266,7 @@ def page_html(name, title, conf):
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="busmap.js?v={v}"></script>
-""" if conf.get("map") is True else ""
+""" if conf.get("map") is True and conf.get("template") == 18 else ""
     return f"""<!doctype html>
 <html lang="ja" translate="no">
 <head>
@@ -284,8 +303,8 @@ def main():
         conf = {"kind": "koga", "data": f"data/{name}.json", "stop": site["stop"], "area": AREAS[name], "noticesCsv": NOTICES_CSV_URL,
                 "template": site["nnr_template"], "nnr": site["nishitetsu_url"], "sec": SWITCH_SECONDS,
                 "realtime": REALTIME_URL,
-                # 時刻表の右側: "line" = 路線図 / True = 地図 / なし = 時刻表の2列目(横長の画面だけ)
-                "map": (site.get("map") or False) if site["nnr_template"] == 18 else False,
+                # "line" = 路線図(横長は時刻表の右、縦長は下) / True = 地図(横長だけ) / なし = 時刻表だけ
+                "map": site.get("map") or False,
                 "routes": site["routes"]}
         title = f'{site["place"]} 発車案内'
         (DOCS / f"{name}.html").write_text(page_html(name, title, conf), encoding="utf-8")

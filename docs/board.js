@@ -296,7 +296,8 @@
   // 1つだけ作っておき、作り直した画面の右側の枠に移して使う
   const useMap = C.map === true && C.template === 18 && typeof window.BusMap === "function" && typeof window.L === "object";
   // "line" のときは地図の代わりに路線図(バス停を一列に並べた図)を出す
-  const useLine = C.map === "line" && C.template === 18;
+  // (横長の画面は時刻表の右、縦長の画面は時刻表の下に出す)
+  const useLine = C.map === "line";
   let mapEl = null, busMap = null;
   function placeMap() {
     const slot = board.querySelector(".mapslot");
@@ -361,8 +362,9 @@
       Object.keys(buses).forEach((bus) => {
         const b = buses[bus], id = b.run || b.next;
         if (!id || !trips[id].fresh) return;                 // 位置が古いバスは出さない
-        const pat = ln.trips && ln.trips[id] && ln.pats[ln.trips[id]];
+        const pat = ln.trips && ln.trips[id] !== undefined ? ln.pats[ln.trips[id]] : null;
         if (!pat) return;                                    // この路線図の路線の便ではない
+        const dest = esc(pat[pat.length - 1]);
         const fwd = names.indexOf(pat[pat.length - 1]) > names.indexOf(pat[0]);
         let pos;
         if (b.run) {
@@ -377,12 +379,25 @@
         // 文字: ここに来るなら「あと○停留所」、来ないなら何も書かない
         let cls = "other", text = "";
         const s = rtStatus(id, seqHere[id], now.sec);
-        if (b.run && s && !s.stale && s.n >= 1) {
+        const hereSeq = pat.indexOf(C.stop) + 1;             // この便の、このバス停の停車順(止まらなければ 0)
+        if (b.run && hereSeq === pat.length && hereSeq > trips[id].seq) {
+          // このバス停が終点の便(コスモス館・JR古賀駅に着くバス)。時刻表には出ない便なので、ここで数える
+          const late = runningDelay(id, trips[id].seq, now.sec);
           cls = "coming";
-          text = "あと" + s.n + "停留所" + (s.late >= LATE_MIN ? "<br>約" + s.late + "分遅れ" : "");
+          text = "ここに向かっています<br>あと" + (hereSeq - trips[id].seq) + "停留所" + (late >= LATE_MIN ? "<br>約" + late + "分遅れ" : "");
+        } else if (b.run && s && !s.stale && s.n >= 1) {
+          cls = "coming";
+          // 2路線をつないだ図では、どこ行きのバスかも書く
+          text = (ln.multi ? dest + "行き<br>" : "") + "あと" + s.n + "停留所" + (s.late >= LATE_MIN ? "<br>約" + s.late + "分遅れ" : "");
         } else if (b.run && b.next) {
           const n = rtStatus(b.next, seqHere[b.next], now.sec);
+          const np = ln.trips[b.next] !== undefined ? ln.pats[ln.trips[b.next]] : null;
           if (n && !n.stale && n.n >= 1) { cls = "coming"; text = "折り返して来ます<br>あと" + n.n + "停留所"; }
+          else if (np && np[np.length - 1] === C.stop) {
+            // 次の便の終点がここ(JR古賀駅など): いまの便の残り + 次の便の始発からここまで
+            cls = "coming";
+            text = "折り返して来ます<br>あと" + (pat.length - trips[id].seq + np.length - 1) + "停留所";
+          }
         } else if (!b.run) {
           cls = "idle"; text = esc(pat[0]) + "で<br>" + esc(trips[id].start) + "に発車";   // どのバス停で待っているかも書く
         }
@@ -400,10 +415,12 @@
     const dots = names.map((n, i) => '<div class="dot' + (n === C.stop ? " here" : "") + '" style="left:' + xOf(i).toFixed(2) + '%"></div>').join("");
     const labels = names.map((n, i) => '<div class="nm' + (n === C.stop ? " here" : "") + '" style="left:' + xOf(i).toFixed(2) + '%">' +
       (n === C.stop ? '<span class="koko">いま<br>ここ</span>' : "") + '<span class="tate">' + esc(n) + "</span></div>").join("");
+    // 段の案内: 1路線なら「○○行き」、2路線をつないだ図なら「○○方面」(途中のバス停が終点のバスもあるため)
+    const word = ln.multi ? " 方面" : " 行き";
     return '<div class="lined">' +
-      '<div class="lane top"><span class="lname r">' + esc(names[N - 1]) + " 行き ▶</span>" + lanes.fwd + "</div>" +
+      '<div class="lane top"><span class="lname r">' + esc(names[N - 1]) + word + " ▶</span>" + lanes.fwd + "</div>" +
       '<div class="track"><div class="bar"></div>' + dots + onTrack + "</div>" +
-      '<div class="lane bot"><span class="lname l">◀ ' + esc(names[0]) + " 行き</span>" + lanes.rev + "</div>" +
+      '<div class="lane bot"><span class="lname l">◀ ' + esc(names[0]) + word + "</span>" + lanes.rev + "</div>" +
       '<div class="names">' + labels + "</div>" +
       (msg ? '<div class="lmsg">' + msg + "</div>" : "") + "</div>";
   }
@@ -411,11 +428,12 @@
   function renderKoga() {
     const now = jstNow();
     const wide = C.template === 18;
-    const perCol = wide ? 5 : 15, cols = wide && !useMap && !useLine ? 2 : 1;
+    const tallLine = !wide && useLine && data.line;           // 縦長の画面で、時刻表の下に路線図を出す
+    const perCol = wide ? 5 : tallLine ? 10 : 15, cols = wide && !useMap && !useLine ? 2 : 1;
     const deps = nextKoga(now, perCol * cols);
     const head = '<tr><th colspan="' + (wide ? 2 : 1) + '" class="header_title">' +
       '<div class="text_title"><span class="brand">コガバス</span>接近情報<br />' + esc(C.stop) + "</div>" +
-      '<div class="text_time">' + now.hhmm + " 現在の状況</div></th></tr>";
+      '<div class="text_time"><span class="clock">' + now.hhmm + "</span> 現在の状況</div></th></tr>";
     const end = deps.length ? "" : endRow(now.date, 3);
     const right = useMap
       ? '<td class="va_top mapcell"><div class="mapbox"><div class="maphead">いま バスが走っている場所</div>' +
@@ -426,7 +444,9 @@
       : '<td class="va_top">' + kogaList(deps.slice(perCol), perCol, "right") + "</td>";
     const body = wide
       ? '<tr><td class="va_top">' + kogaList(deps.slice(0, perCol), perCol, "left", end) + "</td>" + right + "</tr>"
-      : '<tr><td class="va_top">' + kogaList(deps, perCol, "left", end) + "</td></tr>";
+      : '<tr><td class="va_top">' + kogaList(deps, perCol, "left", end) + "</td></tr>" +
+        (tallLine ? '<tr><td class="va_top mapcell linecell"><div class="mapbox"><div class="maphead">いま バスがいる場所</div>' +
+          '<div class="mapslot lineslot">' + lineHtml(now) + "</div></div></td></tr>" : "");
     let note = "";
     if (now.date > data.last) note = '<div class="credit">※ 時刻表データの期限が切れています。新しい時刻表に更新してください。</div>';
     if (C.realtime && rtFailed) note += '<div class="credit">※ バスの位置情報を取得できないため、時刻表どおりに表示しています。</div>';
@@ -487,7 +507,7 @@
     board.innerHTML = '<div class="nnr t18 yatabi" data-w="1920"><table class="disp">' +
       '<tr><th class="header_title"><div class="text_title"><span class="brand">乗り継ぎ案内</span>' +
       esc(C.stop) + " → JR古賀駅</div>" +
-      '<div class="text_time">' + now.hhmm + " 現在の状況</div></th></tr>" +
+      '<div class="text_time"><span class="clock">' + now.hhmm + "</span> 現在の状況</div></th></tr>" +
       '<tr><td class="va_top"><table class="list"><tr>' + ths + "</tr>" + rows + "</table>" + notice +
       "</td></tr></table></div>";
   }
@@ -504,7 +524,7 @@
     el.querySelectorAll("tr.pad").forEach((r) => { r.style.display = ""; });
     const top = el.getBoundingClientRect().top;
     let needH = 0;
-    el.querySelectorAll(".header_title, tr:not(.pad) > td.gyo, td .msg").forEach((c) => {
+    el.querySelectorAll(".header_title, tr:not(.pad) > td.gyo, td .msg, td.linecell").forEach((c) => {
       needH = Math.max(needH, c.getBoundingClientRect().bottom - top);
     });
     if (!needH) return;

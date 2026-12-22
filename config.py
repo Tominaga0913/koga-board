@@ -44,6 +44,8 @@ SITES = {
         "stop": "コスモス館",
         "routes": ["JR古賀線", "小竹線"],
         "nishitetsu_url": "https://navi.nnr.co.jp/jikoku/device/busnavi?viewmode=0&cd=0322&pos=1",
+        # 縦長の画面では、時刻表の下に路線図を出す(2路線はコスモス館でつないで1本にする)
+        "map": "line",
     },
     "koga_station": {
         "place": "JR古賀駅 自由通路",
@@ -52,6 +54,8 @@ SITES = {
         "stop": "JR古賀駅東口",
         "routes": ["JR古賀線"],
         "nishitetsu_url": "https://navi.nnr.co.jp/jikoku/device/busnavi?viewmode=0&cd=0321&pos=1",
+        # 縦長の画面では、時刻表の下に路線図を出す
+        "map": "line",
     },
 }
 
