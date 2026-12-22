@@ -31,6 +31,11 @@ SITES = {
         "stop": "青柳四ツ角",
         "routes": ["JR古賀線"],
         "nishitetsu_url": "https://navi.nnr.co.jp/jikoku/device/busnavi?viewmode=0&cd=0328",
+        # 時刻表の右側に出すもの(横長の画面だけ)
+        #   "line" … 路線図(バス停を一列に並べ、バスがどこにいるかを出す。高齢の方にもわかりやすい)
+        #   True   … 地図
+        #   この行を消すと、右側も時刻表(2列目)になる
+        "map": "line",
     },
     "cosmos": {
         "place": "コスモス館",

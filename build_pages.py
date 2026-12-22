@@ -144,6 +144,38 @@ def yatabi_data():
     }
 
 
+def line_data(route_names):
+    """時刻表の右側の「路線図」(バス停を一列に並べた図)用のデータ。
+    {"stops": [左から順のバス停名], "pats": {終点の名前: [その向きの便が止まる順のバス停名]}}"""
+    import csv
+    import io
+    import zipfile
+    from collections import Counter
+
+    with zipfile.ZipFile(koga_zip()) as z:
+        read = lambda n: list(csv.DictReader(io.TextIOWrapper(z.open(n), "utf-8-sig")))
+        stops, routes, trips, stop_times = read("stops.txt"), read("routes.txt"), read("trips.txt"), read("stop_times.txt")
+    rname = {r["route_id"]: r.get("route_short_name") or r.get("route_long_name") or r["route_id"] for r in routes}
+    name = {s["stop_id"]: s["stop_name"] for s in stops}
+    want = {t["trip_id"] for t in trips if rname[t["route_id"]] in route_names}
+    order = {}
+    for st in stop_times:
+        if st["trip_id"] in want:
+            order.setdefault(st["trip_id"], []).append((int(st["stop_sequence"]), name.get(st["stop_id"], "")))
+    # 終点ごとに、いちばん多い止まり方を使う
+    count = Counter(tuple(n for _, n in sorted(lst)) for lst in order.values())
+    pats = {}
+    for p, _ in count.most_common():
+        pats.setdefault(p[-1], list(p))
+    if not pats:
+        return None
+    # 並べる順: 最初の向きの止まり方(JR古賀線なら 左 JR古賀駅東口 → 右 コスモス館)
+    first = max(pats.values(), key=len)
+    # この路線の便と、その便の終点(同じ終点でも、ほかの路線の便を路線図に出さないように)
+    trip_end = {t: sorted(lst)[-1][1] for t, lst in order.items()}
+    return {"stops": first, "pats": pats, "trips": trip_end}
+
+
 def map_data():
     """地図のページ(map.html)用: 路線の形・バス停の位置・便の行先。GTFS の zip から直接読む。"""
     import csv
@@ -153,6 +185,7 @@ def map_data():
     with zipfile.ZipFile(koga_zip()) as z:
         read = lambda n: list(csv.DictReader(io.TextIOWrapper(z.open(n), "utf-8-sig")))
         stops, routes, trips, shapes_rows = read("stops.txt"), read("routes.txt"), read("trips.txt"), read("shapes.txt")
+        stop_times = read("stop_times.txt")
 
     rname = {r["route_id"]: r.get("route_short_name") or r.get("route_long_name") or r["route_id"] for r in routes}
     # 路線の色(GTFS に色がなければ、路線ごとに見分けやすい色を順につける)
@@ -174,10 +207,22 @@ def map_data():
     for s in stops:
         seen.setdefault(s["stop_name"], [s["stop_name"], round(float(s["stop_lat"]), 6), round(float(s["stop_lon"]), 6)])
     places = {"aoyagi": SITES["aoyagi"], "cosmos": SITES["cosmos"], "koga": SITES["koga_station"]}
+    # 路線ごとの、止まるバス停と行先(発車標の地図では、その場所を通る路線だけを出すのに使う)
+    stop_name = {s["stop_id"]: s["stop_name"] for s in stops}
+    trip_route = {t["trip_id"]: rname[t["route_id"]] for t in trips}
+    route_stops, route_heads = {}, {}
+    for st in stop_times:
+        r = trip_route.get(st["trip_id"])
+        if r:
+            route_stops.setdefault(r, set()).add(stop_name.get(st["stop_id"], ""))
+    for t in trips:
+        route_heads.setdefault(rname[t["route_id"]], set()).add(t.get("trip_headsign", ""))
     return {
         "realtime": REALTIME_URL,
         "lines": lines,
         "stops": list(seen.values()),
+        "routeStops": {r: sorted(s) for r, s in route_stops.items()},
+        "routeHeads": {r: sorted(h for h in hs if h) for r, hs in route_heads.items()},
         # 発車標を置いている場所(地図で目立たせる)
         "signs": [[site["place"], site["stop"]] for site in places.values()],
         "trips": {t["trip_id"]: [rname[t["route_id"]], t.get("trip_headsign", "")] for t in trips},
@@ -188,7 +233,7 @@ def asset_version():
     """board.js / board.css の中身から作る版番号。変えるとURLが変わり、ブラウザが古いものを使い回さない。"""
     import hashlib
     h = hashlib.md5()
-    for f in ("board.js", "board.css"):
+    for f in ("board.js", "board.css", "busmap.js"):
         h.update((DOCS / f).read_bytes())
     return h.hexdigest()[:8]
 
@@ -196,6 +241,13 @@ def asset_version():
 def page_html(name, title, conf):
     """各ページのHTML。中身は board.js が作る。"""
     v = asset_version()
+    # 時刻表の右側に地図を出すページだけ、地図のライブラリ(Leaflet)を読む
+    leaflet = f"""<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="busmap.js?v={v}"></script>
+""" if conf.get("map") is True else ""
     return f"""<!doctype html>
 <html lang="ja" translate="no">
 <head>
@@ -204,7 +256,7 @@ def page_html(name, title, conf):
 <meta name="google" content="notranslate">
 <title>{title}</title>
 <link rel="stylesheet" href="board.css?v={v}">
-</head>
+{leaflet}</head>
 <body class="notranslate">
 <div id="board"></div>
 <script>window.BOARD = {json.dumps(conf, ensure_ascii=False)};</script>
@@ -223,12 +275,18 @@ def main():
     links = []
     for key, site in SITES.items():
         name = PAGE_NAMES[key]
+        days = site_days(feed, site, first, last)
+        if site.get("map") == "line":
+            days["line"] = line_data(site["routes"])
         (DATA / f"{name}.json").write_text(
-            json.dumps(site_days(feed, site, first, last), ensure_ascii=False, separators=(",", ":")),
+            json.dumps(days, ensure_ascii=False, separators=(",", ":")),
             encoding="utf-8")
         conf = {"kind": "koga", "data": f"data/{name}.json", "stop": site["stop"], "area": AREAS[name], "noticesCsv": NOTICES_CSV_URL,
                 "template": site["nnr_template"], "nnr": site["nishitetsu_url"], "sec": SWITCH_SECONDS,
-                "realtime": REALTIME_URL}
+                "realtime": REALTIME_URL,
+                # 時刻表の右側: "line" = 路線図 / True = 地図 / なし = 時刻表の2列目(横長の画面だけ)
+                "map": (site.get("map") or False) if site["nnr_template"] == 18 else False,
+                "routes": site["routes"]}
         title = f'{site["place"]} 発車案内'
         (DOCS / f"{name}.html").write_text(page_html(name, title, conf), encoding="utf-8")
         links.append((name, site["place"]))

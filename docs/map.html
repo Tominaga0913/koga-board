@@ -9,6 +9,7 @@
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="busmap.js"></script>
 <style>
   html, body { margin: 0; height: 100%; font-family: "Meiryo", "Hiragino Sans", sans-serif; }
   body { display: flex; flex-direction: column; background: #1f9d55; }
@@ -19,19 +20,6 @@
   #map { flex: 1; }
   #note { background: #ffff33; color: #000; font-weight: bold; padding: 6px 12px; font-size: 18px; display: none; }
   footer { color: #fff; font-size: 12px; padding: 2px 12px; }
-  .legend { background: #fff; padding: 6px 10px; border-radius: 6px; font-size: 14px; line-height: 1.6; }
-  .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px; margin-right: 4px; }
-  /* バスの印: バスの絵と「○○行」 */
-  .bus { background: none; border: none; }
-  .bus div { display: inline-block; white-space: nowrap; transform: translate(-50%, -50%);
-    background: #e60012; color: #fff; font-weight: bold; font-size: 15px; padding: 2px 8px;
-    border: 2px solid #fff; border-radius: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
-  .bus.idle div { background: #555; }
-  .bus.stale div { background: #aaa; color: #333; }
-  .sign { background: none; border: none; }
-  .sign div { display: inline-block; white-space: nowrap; transform: translate(-50%, -130%);
-    background: #1f9d55; color: #fff; font-weight: bold; font-size: 13px; padding: 1px 6px;
-    border: 2px solid #fff; border-radius: 4px; }
 </style>
 </head>
 <body>
@@ -44,18 +32,11 @@
 <footer>地図: © OpenStreetMap contributors ／ 路線・バス停: 古賀市「コガバス」GTFS-JP(CC BY 4.0) ／ 位置は約30秒ごとに更新</footer>
 <script>
 (() => {
-  const FRESH_NOTE = "10分以上位置が届いていないバスは灰色で表示しています。";
-  const map = L.map("map", { zoomControl: true });
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19, attribution: "© OpenStreetMap contributors",
-  }).addTo(map);
-
   const note = (text) => {
     const el = document.getElementById("note");
     el.textContent = text || "";
     el.style.display = text ? "block" : "none";
   };
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clock = () => {
     const d = new Date();
     document.getElementById("clock").textContent =
@@ -63,85 +44,22 @@
   };
   clock(); setInterval(clock, 10000);
 
-  let data = null;
-  const busLayer = L.layerGroup().addTo(map);
-
-  // 路線・バス停・発車標の場所を描く(最初の1回だけ)
-  function drawBase() {
-    const bounds = [];
-    const seenRoute = {};
-    data.lines.forEach((l) => {
-      L.polyline(l.pts, { color: l.color, weight: 5, opacity: .75 }).addTo(map).bindTooltip(l.route);
-      l.pts.forEach((p) => bounds.push(p));
-      seenRoute[l.route] = l.color;
-    });
-    data.stops.forEach(([name, lat, lon]) => {
-      L.circleMarker([lat, lon], { radius: 5, color: "#333", weight: 2, fillColor: "#fff", fillOpacity: 1 })
-        .addTo(map).bindTooltip(name);
-    });
-    const byName = {};
-    data.stops.forEach((s) => (byName[s[0]] = s));
-    data.signs.forEach(([place, stop]) => {
-      const s = byName[stop];
-      if (!s) return;
-      L.marker([s[1], s[2]], { interactive: false, icon: L.divIcon({ className: "sign", html: "<div>発車標: " + esc(place) + "</div>" }) }).addTo(map);
-    });
-    if (bounds.length) map.fitBounds(bounds, { padding: [20, 20] });
-    else map.setView([33.73, 130.47], 13);
-
-    // 凡例
-    const legend = L.control({ position: "bottomleft" });
-    legend.onAdd = () => {
-      const div = L.DomUtil.create("div", "legend");
-      div.innerHTML = Object.keys(seenRoute).map((r) => '<i style="background:' + seenRoute[r] + '"></i>' + esc(r)).join("<br>") +
-        '<br><i style="background:#e60012"></i>運行中のバス<br><i style="background:#555"></i>発車待ち・運行終了<br><i style="background:#aaa"></i>位置が古い';
-      return div;
-    };
-    legend.addTo(map);
-  }
-
-  // バスの位置を描き直す(約30秒ごと)
+  const m = BusMap(document.getElementById("map"));
+  // バスの位置を約30秒ごとに読み直す(読む先は data/map.json の realtime)
   function loadBuses() {
-    if (!data.realtime) { note("この地図では、バスの位置を読む設定がありません。"); return; }
-    fetch(data.realtime + "?t=" + Date.now(), { cache: "no-store" })
+    const url = m.realtime();
+    if (!url) { setTimeout(loadBuses, 1000); return; }   // 地図のデータを読み終わるまで待つ
+    fetch(url + "?t=" + Date.now(), { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then((j) => {
         if (!j || !j.ok) throw new Error("no data");
-        busLayer.clearLayers();
-        const buses = j.buses || [];
-        let stale = false;
-        buses.forEach((b) => {
-          // そのバスがいま走っている便(通過記録が途中のもの)を探して、路線名と行先を出す
-          const tripId = Object.keys(j.trips || {}).find((id) => {
-            const t = j.trips[id];
-            return t.bus === b.bus && t.seq > 0 && t.seq < 9999;
-          });
-          const info = tripId && data.trips[tripId];
-          // 走っていないときは、このバスの次の便(まだ出発していない便のうち、いちばん早いもの)
-          const nextId = Object.keys(j.trips || {})
-            .filter((id) => j.trips[id].bus === b.bus && j.trips[id].seq === 0)
-            .sort((x, y) => String(j.trips[x].start).localeCompare(String(j.trips[y].start)))[0];
-          const next = nextId && data.trips[nextId];
-          let cls = "bus", label;
-          if (!b.fresh) { cls += " stale"; label = "位置が古い(" + b.time + ")"; stale = true; }
-          else if (info) label = esc(info[0]) + " " + esc(info[1]) + "行";
-          else if (next) { cls += " idle"; label = esc(j.trips[nextId].start) + "発 " + esc(next[1]) + "行 発車待ち"; }
-          else { cls += " idle"; label = "本日の運行終了"; }
-          L.marker([b.lat, b.lon], {
-            icon: L.divIcon({ className: cls, html: "<div>🚌 " + label + "</div>" }),
-            zIndexOffset: b.fresh ? 1000 : 0,
-          }).addTo(busLayer).bindTooltip("車両 " + esc(b.bus) + "<br>位置の時刻 " + esc(b.time));
-        });
-        if (!buses.length) note("いま位置が届いているバスはありません(運行時間外の可能性があります)。");
-        else note(stale ? FRESH_NOTE : "");
+        const s = m.update(j);
+        note(s.stale ? "10分以上位置が届いていないバスは灰色で表示しています。" : "");
       })
-      .catch(() => note("バスの位置情報を取得できません。路線とバス停だけを表示しています。"));
+      .catch(() => { m.update(null); note("バスの位置情報を取得できません。路線とバス停だけを表示しています。"); });
   }
-
-  fetch("data/map.json?t=" + Date.now(), { cache: "no-store" })
-    .then((r) => r.json())
-    .then((j) => { data = j; drawBase(); loadBuses(); setInterval(loadBuses, 30000); })
-    .catch(() => note("地図のデータを読めませんでした。"));
+  loadBuses();
+  setInterval(loadBuses, 30000);
 })();
 </script>
 </body>

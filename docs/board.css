@@ -107,6 +107,56 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 .nnr.t18 .kiy.rt:not(.stale) { font-size: 40px; }
 .nnr.t16 .kiy.rt:not(.stale) { font-size: 36px; }
 
+/* 時刻表の右側の地図(青柳など横長の画面)。高さは左の時刻表に合わせる */
+.nnr td.mapcell { position: relative; }
+.nnr .mapbox { position: absolute; top: 0; bottom: 0; left: 3px; right: 0; display: flex; flex-direction: column; }
+.nnr .maphead { background: #fff; color: var(--frame); border: 4px solid var(--frame); text-align: center;
+  height: 34px; line-height: 34px; font-size: 26px; box-sizing: content-box; }
+.nnr .mapslot { flex: 1; position: relative; border: 4px solid var(--frame); border-top: 0; background: #ddd; }
+.nnr #busmap { position: absolute; inset: 0; font-weight: normal; }
+
+/* 時刻表の右側の路線図(バス停を一列に並べた図)。黒地に白い文字で、時刻表とそろえる */
+.nnr .lineslot { background: #000; }
+.nnr .lined { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 0 6px; }
+.nnr .lined .lane { position: relative; height: 150px; flex: none; }
+.nnr .lined .lname { position: absolute; font-size: 26px; color: #ccc; top: 6px; }
+.nnr .lined .lane.bot .lname { top: auto; bottom: 6px; }
+.nnr .lined .lname { right: 4px; }   /* 行き先の案内は両方とも右端に(左端はバスの印と重なりやすい) */
+.nnr .lined .track { position: relative; height: 44px; flex: none; }
+.nnr .lined .bar { position: absolute; left: 0; right: 0; top: 14px; height: 16px; background: #4da3ff; border-radius: 8px; }
+.nnr .lined .dot { position: absolute; top: 6px; width: 32px; height: 32px; margin-left: -16px; box-sizing: border-box;
+  background: #fff; border: 5px solid #4da3ff; border-radius: 50%; }
+.nnr .lined .dot.here { top: -2px; width: 48px; height: 48px; margin-left: -24px; background: #e60012; border: 6px solid #fff; }
+.nnr .lined .names { position: relative; flex: 1; }
+.nnr .lined .nm { position: absolute; top: 10px; transform: translateX(-50%); display: flex; flex-direction: column;
+  align-items: center; }
+.nnr .lined .tate { writing-mode: vertical-rl; text-orientation: upright; font-size: 36px; line-height: 1em;
+  color: #fff; letter-spacing: .02em; }
+.nnr .lined .nm.here .tate { background: #e60012; padding: 8px 6px; border-radius: 8px; border: 3px solid #fff; }
+.nnr .lined .koko { white-space: nowrap; margin-bottom: 6px; font-size: 26px; line-height: 1.1em; color: #e60012;
+  background: #fff; border-radius: 8px; padding: 4px 8px; text-align: center; }
+/* バスの印 */
+.nnr .lined .lbus { position: absolute; transform: translateX(-50%); text-align: center; z-index: 2; white-space: nowrap; }
+.nnr .lined .lane.top .lbus { bottom: 26px; }   /* 線の上のバスの、すぐ上 */
+.nnr .lined .lane.bot .lbus { top: 26px; }      /* 線の上のバスの、すぐ下 */
+.nnr .lined .lbus.al { transform: translateX(-36px); }
+.nnr .lined .lbus.ar { transform: translateX(calc(-100% + 36px)); }
+/* 線の上のバス(バスがいる場所にぴったり置く。バス停の丸の上に重なる) */
+.nnr .lined .tbus { position: absolute; top: -22px; width: 84px; height: 84px; margin-left: -42px; z-index: 4;
+  box-sizing: border-box; border-radius: 50%; background: #e60012; border: 5px solid #fff;
+  font-size: 46px; line-height: 74px; text-align: center; box-shadow: 0 0 0 4px #000; }
+.nnr .lined .tbus.other, .nnr .lined .tbus.idle { background: #777; }
+.nnr .lined .lbus .ico { display: inline-block; font-size: 44px; line-height: 1.1em; padding: 0 8px; border-radius: 10px;
+  background: #e60012; border: 4px solid #fff; }
+.nnr .lined .lbus .txt { font-size: 28px; line-height: 1.15em; color: #fff; background: #e60012; border-radius: 8px;
+  padding: 2px 10px; margin-top: 4px; }
+.nnr .lined .lane.top .lbus { display: flex; flex-direction: column-reverse; align-items: center; }
+.nnr .lined .lane.top .lbus .txt { margin: 0 0 4px; }
+.nnr .lined .lbus.other .ico, .nnr .lined .lbus.idle .ico { background: #666; }
+.nnr .lined .lbus.other .txt, .nnr .lined .lbus.idle .txt { background: #666; font-size: 24px; }
+.nnr .lined .lmsg { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); background: #333;
+  color: #fff; font-size: 30px; padding: 10px 20px; border-radius: 10px; border: 3px solid #fff; white-space: nowrap; }
+
 /* その日のバスが終わったときの案内 */
 .nnr tr.endmsg .kiy { height: auto; white-space: normal; }
 
