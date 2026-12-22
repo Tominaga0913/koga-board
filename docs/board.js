@@ -100,6 +100,12 @@
   const fromSheet = (text) => {
     const today = jstNow().date, list = [], set = {};
     parseCsv(text).slice(1).forEach(([place, msg, from, to]) => {   // 1行目は見出し
+      // 設定の行で「切り替え | 30秒」のように隣の列に分けて書いても読めるように、日付でない列はつなげる
+      if (String(place || "").includes("設定")) {
+        [from, to].forEach((v) => { if (v && !normDate(v)) msg = (msg || "") + " " + v; });
+        if (from && !normDate(from)) from = "";
+        if (to && !normDate(to)) to = "";
+      }
       if (!msg || !msg.trim()) return;
       const f = normDate(from), t = normDate(to);
       if ((f && today < f) || (t && today > t)) return;
