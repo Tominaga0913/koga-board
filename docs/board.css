@@ -48,7 +48,8 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 .nnr.t16 .gyo { height: 119px; }
 
 /* テンプレート18(横長) */
-.nnr.t18 .disp { width: 1920px; }
+/* 横幅は画面いっぱいに(16:9 の画面でも右が空かないように)。最低でも元の 1920px */
+.nnr.t18 .disp { width: 100%; min-width: 1920px; }
 .nnr.t18 .header_title { font-size: 48px; height: 96px; line-height: 1em; padding: 6px 6px 0 6px; }
 .nnr.t18 .list th { height: 34px; font-size: 26px; }
 .nnr.t18 .i_bin { width: 190px; font-size: 26px; }
