@@ -128,10 +128,24 @@
   };
   const get = (url, parse) => fetch(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" })
     .then((r) => (r.ok ? r.text() : Promise.reject(r.status))).then(parse);
-  let sheetList = [], textList = [], sheetSet = {}, textSet = {};
-  // 西鉄の画面との切り替え: スプレッドシートの設定 → notices.txt の設定 → config.py の秒数 の順に使う
-  const swSec = () => sheetSet.sec || textSet.sec || C.sec;
-  const swOn = () => (sheetSet.on !== undefined ? sheetSet.on : textSet.on !== undefined ? textSet.on : true);
+  // 「切り替え設定」タブ(C.settingsCsv): 列「場所 / 西鉄と切り替える(チェック) / 秒数」
+  const fromSettings = (text) => {
+    const set = {};
+    parseCsv(text).slice(1).forEach(([place, on, sec]) => {
+      if (!place || !place.trim() || !forHere(place)) return;
+      const o = String(on || "").normalize("NFKC").trim();
+      if (/^(TRUE|ON|オン|する|はい|○|◯)$/i.test(o)) set.on = true;
+      else if (/^(FALSE|OFF|オフ|しない|いいえ|×)$/i.test(o)) set.on = false;
+      const m = String(sec || "").normalize("NFKC").match(/\d+/);
+      if (m) set.sec = Math.min(300, Math.max(5, Number(m[0])));
+    });
+    return set;
+  };
+  let sheetList = [], textList = [], sheetSet = {}, textSet = {}, tabSet = {};
+  // 西鉄の画面との切り替え: 切り替え設定タブ → お知らせタブの「設定」行 → notices.txt → config.py の秒数 の順に使う
+  const pick = (k) => [tabSet, sheetSet, textSet].map((s) => s[k]).find((v) => v !== undefined);
+  const swSec = () => pick("sec") || C.sec;
+  const swOn = () => (pick("on") !== undefined ? pick("on") : true);
   // 西鉄の画面と切り替えるたびにページを開き直すので、最後に読めたお知らせをブラウザに覚えておき、
   // 開いた瞬間からそれを出す(スプレッドシートを読み終わるのを待たない)。場所ごとに分けて覚える。
   const NOTICE_KEY = "koga-board-notices-" + C.area;
@@ -140,7 +154,7 @@
     const saved = JSON.parse(localStorage.getItem(NOTICE_KEY) || "null");
     if (saved && Date.now() - saved.at < 24 * 3600 * 1000) {
       sheetList = saved.sheet || []; textList = saved.text || [];
-      sheetSet = saved.sheetSet || {}; textSet = saved.textSet || {};
+      sheetSet = saved.sheetSet || {}; textSet = saved.textSet || {}; tabSet = saved.tabSet || {};
       notices = sheetList.concat(textList); noticesReady = true;
     }
   } catch (e) { /* 覚えておけない環境でも動く */ }
@@ -148,10 +162,11 @@
     const jobs = [get("notices.txt", fromText).then((r) => { textList = r.list; textSet = r.set; }).catch(() => {})];
     // 読めなかったときは前のお知らせのまま(ネットが一瞬切れても消えない)
     if (C.noticesCsv) jobs.push(get(C.noticesCsv, fromSheet).then((r) => { sheetList = r.list; sheetSet = r.set; }).catch(() => {}));
+    if (C.settingsCsv) jobs.push(get(C.settingsCsv, fromSettings).then((s) => { tabSet = s; }).catch(() => {}));
     Promise.all(jobs).then(() => {
       notices = sheetList.concat(textList); noticesReady = true;
       try {
-        localStorage.setItem(NOTICE_KEY, JSON.stringify({ at: Date.now(), sheet: sheetList, text: textList, sheetSet, textSet }));
+        localStorage.setItem(NOTICE_KEY, JSON.stringify({ at: Date.now(), sheet: sheetList, text: textList, sheetSet, textSet, tabSet }));
       } catch (e) { /* よい */ }
       render();
     });

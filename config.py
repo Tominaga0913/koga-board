@@ -11,6 +11,10 @@ REFRESH_SECONDS = 15
 NOTICES_CSV_URL = ("https://docs.google.com/spreadsheets/d/e/2PACX-1vQItsOSTgP1brgABVPuwHZQjiBy3YMOAloMcljw5fCzxisfY6kk"
                    "-g_VTPPZiaW2iY1N16POiwYuyjcn/pub?gid=0&single=true&output=csv")
 
+# 同じスプレッドシートの「切り替え設定」タブの番号(タブを開いたときの URL の「gid=」の後ろの数字)。
+# 列は「場所 / 西鉄と切り替える(チェック) / 秒数」。空なら使わない(お知らせタブの「設定」行は使える)。
+SETTINGS_GID = "1317303399"
+
 # バスの現在位置(何停前)を返す PHP の URL(ページからの相対パス)。
 # XAMPP などで PHP が動く場所に置いたときだけ使える。読めなければ時刻表どおりに表示する。
 # 空にすると、リアルタイム表示を使わない。

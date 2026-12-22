@@ -9,10 +9,14 @@ Streamlit を使わないので、開いてすぐ表示され、サーバーの�
 時刻表や config.py を変えたら、このプログラムを動かしてから GitHub に Push する。
 """
 import json
+import re
 from datetime import date, timedelta
 from pathlib import Path
 
-from config import NOTICES_CSV_URL, REALTIME_URL, SITES, SWITCH_SECONDS, YATABI
+from config import NOTICES_CSV_URL, REALTIME_URL, SETTINGS_GID, SITES, SWITCH_SECONDS, YATABI
+
+# 「切り替え設定」タブの CSV の URL(お知らせの URL の gid だけ差し替える)
+SETTINGS_CSV_URL = re.sub(r"gid=\d+", "gid=" + str(SETTINGS_GID), NOTICES_CSV_URL) if SETTINGS_GID and NOTICES_CSV_URL else ""
 from departures import is_running, load_feed, stop_ids_by_name
 from timetable import find_csv, load_buses, load_holidays, load_trains
 
@@ -306,7 +310,7 @@ def main():
         (DATA / f"{name}.json").write_text(
             json.dumps(days, ensure_ascii=False, separators=(",", ":")),
             encoding="utf-8")
-        conf = {"kind": "koga", "data": f"data/{name}.json", "stop": site["stop"], "area": AREAS[name], "noticesCsv": NOTICES_CSV_URL,
+        conf = {"kind": "koga", "data": f"data/{name}.json", "stop": site["stop"], "area": AREAS[name], "noticesCsv": NOTICES_CSV_URL, "settingsCsv": SETTINGS_CSV_URL,
                 "template": site["nnr_template"], "nnr": site["nishitetsu_url"], "sec": SWITCH_SECONDS,
                 "realtime": REALTIME_URL,
                 # "line" = 路線図(横長は時刻表の右、縦長は下) / True = 地図(横長だけ) / なし = 時刻表だけ
