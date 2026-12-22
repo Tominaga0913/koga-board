@@ -82,29 +82,50 @@
     if (cell || row.length) { row.push(cell); rows.push(row); }
     return rows;
   };
+  // 「設定」の行: 場所の欄に「設定」と書くと、お知らせではなく西鉄の画面との切り替えの設定になる。
+  //   お知らせの欄の書き方:  切り替え 20秒  /  切り替え OFF(止める)  /  切り替え ON(動かす)
+  //   場所を「設定 青柳」のように書くと、その場所だけに効く(「設定」だけなら全部の場所)。
+  //   表示開始・表示終了の日付も使える(その期間だけ切り替えを止める、など)。
+  const readSetting = (place, msg, set) => {
+    const p = String(place || "");
+    if (!p.includes("設定")) return false;
+    if (!forHere(p.replace(/設定/g, " "))) return true;    // ほかの場所の設定
+    const s = String(msg || "").normalize("NFKC");          // 全角の数字・英字も読めるように
+    const sec = s.match(/(\d+)\s*秒/) || s.match(/(\d+)/);
+    if (sec) set.sec = Math.min(300, Math.max(5, Number(sec[1])));
+    if (/OFF|オフ|しない|止め|停止|切る/i.test(s)) set.on = false;
+    else if (/ON|オン|する|動かす|再開/i.test(s)) set.on = true;
+    return true;
+  };
   const fromSheet = (text) => {
-    const today = jstNow().date, list = [];
+    const today = jstNow().date, list = [], set = {};
     parseCsv(text).slice(1).forEach(([place, msg, from, to]) => {   // 1行目は見出し
-      if (!msg || !msg.trim() || !forHere(place || "")) return;
+      if (!msg || !msg.trim()) return;
       const f = normDate(from), t = normDate(to);
       if ((f && today < f) || (t && today > t)) return;
+      if (readSetting(place, msg, set)) return;
+      if (!forHere(place || "")) return;
       list.push(msg.trim());
     });
-    return list;
+    return { list, set };
   };
   const fromText = (text) => {
-    const list = [];
+    const list = [], set = {};
     text.split(/\r?\n/).forEach((line) => {
       line = line.trim();
       if (!line || line.startsWith("#")) return;
       const m = line.match(/^([^:：]+)[:：]\s*(.+)$/);
-      if (m && forHere(m[1])) list.push(m[2]);
+      if (!m || readSetting(m[1], m[2], set)) return;
+      if (forHere(m[1])) list.push(m[2]);
     });
-    return list;
+    return { list, set };
   };
   const get = (url, parse) => fetch(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" })
     .then((r) => (r.ok ? r.text() : Promise.reject(r.status))).then(parse);
-  let sheetList = [], textList = [];
+  let sheetList = [], textList = [], sheetSet = {}, textSet = {};
+  // 西鉄の画面との切り替え: スプレッドシートの設定 → notices.txt の設定 → config.py の秒数 の順に使う
+  const swSec = () => sheetSet.sec || textSet.sec || C.sec;
+  const swOn = () => (sheetSet.on !== undefined ? sheetSet.on : textSet.on !== undefined ? textSet.on : true);
   // 西鉄の画面と切り替えるたびにページを開き直すので、最後に読めたお知らせをブラウザに覚えておき、
   // 開いた瞬間からそれを出す(スプレッドシートを読み終わるのを待たない)。場所ごとに分けて覚える。
   const NOTICE_KEY = "koga-board-notices-" + C.area;
@@ -113,16 +134,19 @@
     const saved = JSON.parse(localStorage.getItem(NOTICE_KEY) || "null");
     if (saved && Date.now() - saved.at < 24 * 3600 * 1000) {
       sheetList = saved.sheet || []; textList = saved.text || [];
+      sheetSet = saved.sheetSet || {}; textSet = saved.textSet || {};
       notices = sheetList.concat(textList); noticesReady = true;
     }
   } catch (e) { /* 覚えておけない環境でも動く */ }
   function loadNotices() {
-    const jobs = [get("notices.txt", fromText).then((l) => { textList = l; }).catch(() => {})];
+    const jobs = [get("notices.txt", fromText).then((r) => { textList = r.list; textSet = r.set; }).catch(() => {})];
     // 読めなかったときは前のお知らせのまま(ネットが一瞬切れても消えない)
-    if (C.noticesCsv) jobs.push(get(C.noticesCsv, fromSheet).then((l) => { sheetList = l; }).catch(() => {}));
+    if (C.noticesCsv) jobs.push(get(C.noticesCsv, fromSheet).then((r) => { sheetList = r.list; sheetSet = r.set; }).catch(() => {}));
     Promise.all(jobs).then(() => {
       notices = sheetList.concat(textList); noticesReady = true;
-      try { localStorage.setItem(NOTICE_KEY, JSON.stringify({ at: Date.now(), sheet: sheetList, text: textList })); } catch (e) { /* よい */ }
+      try {
+        localStorage.setItem(NOTICE_KEY, JSON.stringify({ at: Date.now(), sheet: sheetList, text: textList, sheetSet, textSet }));
+      } catch (e) { /* よい */ }
       render();
     });
   }
@@ -417,7 +441,11 @@
       (n === C.stop ? '<span class="koko">いま<br>ここ</span>' : "") + '<span class="tate">' + esc(n) + "</span></div>").join("");
     // 段の案内: 1路線なら「○○行き」、2路線をつないだ図なら「○○方面」(途中のバス停が終点のバスもあるため)
     const word = ln.multi ? " 方面" : " 行き";
-    return '<div class="lined">' +
+    // バス停の名前の大きさ: 横は1つぶんの幅、縦はいちばん長い名前が入る範囲で、いちばん大きく(最大52px)
+    const W = C.template === 18 ? 940 : 1270, H = 430;
+    const maxLen = Math.max(...names.map((n) => n.length));
+    const nm = Math.max(24, Math.min(52, Math.floor(W / N * 0.62), Math.floor(H / maxLen)));
+    return '<div class="lined" style="--nm:' + nm + 'px">' +
       '<div class="lane top"><span class="lname r">' + esc(names[N - 1]) + word + " ▶</span>" + lanes.fwd + "</div>" +
       '<div class="track"><div class="bar"></div>' + dots + onTrack + "</div>" +
       '<div class="lane bot"><span class="lname l">◀ ' + esc(names[0]) + word + "</span>" + lanes.rev + "</div>" +
@@ -572,8 +600,9 @@
     };
     const close = () => { panel.className = "hidden"; };
     const showStart = () => show(
-      "<h2>西鉄バスと切り替えて表示</h2><p>「表示開始」を押すと新しいウィンドウが開き、コガバスと西鉄バスの案内が" +
-      C.sec + "秒ごとに切り替わります。</p><p>開いたウィンドウで <b>F11</b> を押すと全画面になります。</p>" +
+      "<h2>西鉄バスと切り替えて表示</h2><p>「表示開始」を押すと新しいウィンドウが開き、" +
+      (swOn() ? "コガバスと西鉄バスの案内が" + swSec() + "秒ごとに切り替わります。" : "コガバスの案内を表示します(切り替えは止めています)。") +
+      "</p><p>開いたウィンドウで <b>F11</b> を押すと全画面になります。</p>" +
       '<button id="sw-start">表示開始</button><button id="sw-close" class="sub">このまま見る</button>',
       { "sw-start": start, "sw-close": close });
     const showBlocked = () => show(
@@ -585,6 +614,7 @@
       { "sw-start": start, "sw-close": close });
     const showRunning = () => show(
       "<h2>表示中です</h2><p><b>このウィンドウは閉じないでください。</b>閉じると切り替えが止まります。</p>" +
+      '<p id="sw-status" style="font-weight:bold"></p>' +
       "<p>表示用のウィンドウで <b>F11</b> を押すと全画面になります。</p>" +
       '<p style="font-size:15px;color:#666">長時間つけておくパソコンでは、Chrome の設定 →「パフォーマンス」→' +
       "「常にアクティブにしておくサイト」に <b>" + location.hostname + "</b> を追加しておくと安心です。</p>" +
@@ -598,17 +628,31 @@
         waiting = true; waitUntil = Date.now() + 15000;       // 表示されるまで待つ(最大15秒)
       } else {
         win.location.href = C.nnr;
-        waiting = false; due = Date.now() + (C.sec + 1) * 1000; // 読み込みの1秒ぶん長めに
+        waiting = false; due = Date.now() + (swSec() + 1) * 1000; // 読み込みの1秒ぶん長めに
       }
+    };
+    // いまの設定を案内パネルに出す(スプレッドシートで変えると、1分以内にここも変わる)
+    let lastStatus = "";
+    const showStatus = () => {
+      const el = panel.querySelector("#sw-status");
+      const t = swOn() ? "西鉄バスと " + swSec() + "秒ごとに切り替えています" : "切り替えは止めています(コガバスだけを表示)";
+      if (el && t !== lastStatus) { el.textContent = t; lastStatus = t; }
     };
     const tick = () => {
       if (!win) return;
       if (win.closed) { stop(); return; }
+      showStatus();
       const now = Date.now();
       if (phase === "koga" && waiting) {
         let ok = false;
         try { ok = !!win.document.querySelector(".nnr"); } catch (e) { /* まだ西鉄のページ */ }
-        if (ok || now > waitUntil) { waiting = false; due = now + C.sec * 1000; }
+        if (ok || now > waitUntil) { waiting = false; due = now + swSec() * 1000; }
+        return;
+      }
+      // 切り替えを止めた(OFF)ときは、西鉄の画面ならすぐコガバスに戻し、そのままにする
+      if (!swOn()) {
+        if (phase === "nnr") go("koga");
+        due = now + swSec() * 1000;                           // ON に戻したら、そこから数え直す
         return;
       }
       if (now >= due) go(phase === "koga" ? "nnr" : "koga");

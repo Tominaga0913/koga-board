@@ -124,7 +124,7 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 .nnr .lineslot { background: #000; }
 .nnr .lined { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 0 6px; }
 .nnr .lined .lane { position: relative; height: 150px; flex: none; }
-.nnr .lined .lname { position: absolute; font-size: 26px; color: #ccc; top: 6px; }
+.nnr .lined .lname { position: absolute; font-size: 30px; color: #ccc; top: 6px; }
 .nnr .lined .lane.bot .lname { top: auto; bottom: 6px; }
 .nnr .lined .lname { right: 4px; }   /* 行き先の案内は両方とも右端に(左端はバスの印と重なりやすい) */
 .nnr .lined .track { position: relative; height: 44px; flex: none; }
@@ -135,7 +135,7 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 .nnr .lined .names { position: relative; flex: 1; }
 .nnr .lined .nm { position: absolute; top: 10px; transform: translateX(-50%); display: flex; flex-direction: column;
   align-items: center; }
-.nnr .lined .tate { writing-mode: vertical-rl; text-orientation: upright; font-size: 36px; line-height: 1em;
+.nnr .lined .tate { writing-mode: vertical-rl; text-orientation: upright; font-size: var(--nm, 36px); line-height: 1em;
   color: #fff; letter-spacing: .02em; }
 .nnr .lined .nm.here .tate { background: #e60012; padding: 8px 6px; border-radius: 8px; border: 3px solid #fff; }
 .nnr .lined .koko { white-space: nowrap; margin-bottom: 6px; font-size: 26px; line-height: 1.1em; color: #e60012;
@@ -165,15 +165,14 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 /* 縦長の画面: 時刻表の下の路線図(バス停が多いので、段と文字を少し小さく) */
 .nnr td.linecell { height: 790px; padding-top: 6px; }
 .nnr td.linecell .mapbox { left: 0; top: 6px; }
-.nnr.t16 .maphead { font-size: 24px; }
+.nnr.t16 .maphead { font-size: 30px; }
 .nnr.t16 .lined .lane { height: 125px; }
-.nnr.t16 .lined .tate { font-size: 30px; }
-.nnr.t16 .lined .lname { font-size: 24px; }
-.nnr.t16 .lined .lbus .txt { font-size: 26px; }
+.nnr.t16 .lined .lname { font-size: 30px; }
+.nnr.t16 .lined .lbus .txt { font-size: 32px; }
 .nnr.t16 .lined .tbus { width: 72px; height: 72px; margin-left: -36px; top: -16px; font-size: 38px; line-height: 62px; }
 .nnr.t16 .lined .dot { width: 26px; height: 26px; margin-left: -13px; top: 9px; border-width: 4px; }
 .nnr.t16 .lined .dot.here { width: 44px; height: 44px; margin-left: -22px; top: 0; }
-.nnr.t16 .lined .koko { font-size: 22px; }
+.nnr.t16 .lined .koko { font-size: 28px; }
 
 /* その日のバスが終わったときの案内 */
 .nnr tr.endmsg .kiy { height: auto; white-space: normal; }
