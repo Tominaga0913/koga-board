@@ -467,6 +467,9 @@
       '<div class="track"><div class="bar"></div>' + dots + onTrack + "</div>" +
       '<div class="names">' + labels + "</div></div>" +
       '<div class="lhead">▼ ' + esc(names[N - 1]) + word + "</div>" +
+      // 凡例: 記号の意味(初めて見る人にもわかるように)
+      '<div class="legend"><span><i class="lg here"></i>いま ここ</span><span><i class="lg stop"></i>バス停</span>' +
+      '<span><i class="lg bus">🚌</i>ここに来るバス</span><span><i class="lg bus other">🚌</i>ほかのバス</span></div>' +
       (msg ? '<div class="lmsg">' + msg + "</div>" : "") + "</div>";
   }
   // バス停の名前の大きさ: 1行の高さと、名前の欄の幅に入る範囲で、いちばん大きく(画面に出してから測る)
