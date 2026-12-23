@@ -425,23 +425,13 @@
           const p = Math.min(trips[id].seq, pat.length);     // 通過したバス停(1から数える)
           const i0 = names.indexOf(pat[p - 1]), i1 = p < pat.length ? names.indexOf(pat[p]) : i0;
           if (i0 < 0) return;
-          // 2つのバス停の間のどこにいるか。バスのGPSの位置がわかれば、それで決める:
-          //   バス停から 50m 以内 → そのバス停の上(止まっている)
-          //   それ以外 → 2つのバス停までの距離の割合の位置(端は通過したように見えるので 15%〜85%)
-          // GPSがないときは、時刻表の予定時刻から見積もる(次のバス停の時刻に近いほど先へ)
+          // 置き方は2とおりだけ: バス停にいる → そのバス停の上 / それ以外 → 2つのバス停のちょうど真ん中。
+          // バス停にいるかは、バスのGPSの位置がバス停から 50m 以内かで決める
           let frac = 0.5;
           const g = (rt.buses || []).find((x) => String(x.bus) === String(bus) && x.fresh);
           const P = ln.pos || {}, s0 = P[pat[p - 1]], s1 = p < pat.length ? P[pat[p]] : null;
-          if (g && s0) {
-            const d0 = meters(g.lat, g.lon, s0[0], s0[1]), d1 = s1 ? meters(g.lat, g.lon, s1[0], s1[1]) : Infinity;
-            if (d0 <= 50) frac = 0;
-            else if (d1 <= 50) frac = 1;
-            else if (s1) frac = Math.min(0.85, Math.max(0.15, d0 / (d0 + d1)));
-          } else {
-            const tm = (data.times && data.times[id]) || [];
-            const a = tm.find((x) => x[0] === trips[id].seq), z = tm.find((x) => x[0] > trips[id].seq);
-            if (a && z && z[1] > a[1]) frac = Math.min(0.85, Math.max(0.15, (now.sec - a[1]) / (z[1] - a[1])));
-          }
+          if (g && s0 && meters(g.lat, g.lon, s0[0], s0[1]) <= 50) frac = 0;
+          else if (g && s1 && meters(g.lat, g.lon, s1[0], s1[1]) <= 50) frac = 1;
           pos = i1 >= 0 ? i0 + (i1 - i0) * frac : i0;
         } else {
           pos = names.indexOf(pat[0]);                       // 始発のバス停で発車を待っている
