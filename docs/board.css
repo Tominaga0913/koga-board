@@ -150,8 +150,8 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 .nnr .lined .lbus .arw { font-size: 34px; color: #e60012; margin-left: 4px; }
 .nnr .lined .lbus.other .txt, .nnr .lined .lbus.idle .txt { background: #666; font-size: 26px; }
 .nnr .lined .lbus.other .arw, .nnr .lined .lbus.idle .arw { color: #888; }
-.nnr .lined .lmsg { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); background: #333;
-  color: #fff; font-size: 30px; padding: 10px 20px; border-radius: 10px; border: 3px solid #fff; white-space: nowrap; }
+.nnr .lined .lmsg { position: absolute; left: 8px; width: calc(36% - 24px); top: 50%; transform: translateY(-50%); text-align: center; background: #333;
+  color: #fff; font-size: 30px; line-height: 1.3em; padding: 10px 14px; border-radius: 10px; border: 3px solid #fff; box-sizing: border-box; }
 
 /* 縦長の画面: 時刻表の下の路線図 */
 .nnr td.linecell { height: 790px; padding-top: 6px; }
