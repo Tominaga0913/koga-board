@@ -537,8 +537,9 @@
     const many = tallLine && data.line.stops.length > 14;      // バス停が多い路線図(コスモス館)は、時刻表を減らして図を広く
     const perCol = wide ? 5 : tallLine ? (many ? 7 : 10) : 15, cols = wide && !useMap && !useLine ? 2 : 1;
     const deps = nextKoga(now, perCol * cols);
-    // 縦長で路線図を出す画面は、残りの便が少ないときは空の行を出さず、そのぶん路線図を大きくする(最低3行)
-    const rows = tallLine ? Math.max(3, Math.min(perCol, deps.length || 1)) : perCol;
+    // 縦長で路線図を出す画面は、残りの便が少ないときは空の行を減らし、そのぶん路線図を大きくする。
+    // ただし路線図が大きくなりすぎないよう、減らすのは2行まで(路線図は画面のおよそ半分まで)
+    const rows = tallLine ? Math.max(perCol - 2, Math.min(perCol, deps.length || 1)) : perCol;
     const lineH = (many ? 1090 : 790) + (perCol - rows) * ROW16;
     const head = '<tr><th colspan="' + (wide ? 2 : 1) + '" class="header_title">' +
       '<div class="text_title"><span class="brand">コガバス</span>接近情報<br /><span class="stopnm">' + esc(C.stop) + "</span></div>" +
