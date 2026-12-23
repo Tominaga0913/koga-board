@@ -334,7 +334,7 @@
 
   function kogaList(deps, count, side, end) {
     return '<table class="list ' + side + '"><tr><th class="i_bin">路線</th><th class="i_yk">行先</th>' +
-      '<th class="i_jkn">所定時刻 発車まで</th></tr>' + kogaRows(deps, count, end) + "</table>";
+      '<th class="i_jkn">発車時刻</th></tr>' + kogaRows(deps, count, end) + "</table>";
   }
 
   // ---------- 時刻表の右側の地図(横長の画面で config の "map" が True のとき) ----------
@@ -445,19 +445,21 @@
             text = "折り返して来ます<br>あと" + (pat.length - trips[id].seq + np.length - 1) + "停留所";
           }
         } else if (!b.run) {
-          cls = "idle"; text = esc(pat[0]) + "で<br>" + esc(trips[id].start) + "に発車";   // どのバス停で待っているかも書く
+          // 始発で発車を待っているバス。次の便がここを通るなら「ここに来るバス」(赤)にする
+          const comes = hereSeq > 1;
+          cls = comes ? "coming" : "idle";
+          text = esc(pat[0]) + "を<br>" + esc(trips[id].start) + "に発車予定" + (comes ? "<br>ここまで あと" + (hereSeq - 1) + "停留所" : "");
         }
         const y = xOf(pos);
         // 路線図は縦向き(上から下へバス停が並ぶ)。バスの絵は線の上の、バスがいる場所にぴったり置き、
-        // 説明の文字は線の左に、同じ高さで出す(▼ 下へ向かう / ▲ 上へ向かう)
-        // 進む向き: バスの絵の、進む側に大きな矢印を付ける(下へ進むなら下、上へ進むなら上)
-        onTrack += '<div class="tbus ' + cls + '" style="top:' + y.toFixed(2) + '%">🚌</div>' +
-          '<div class="tarw ' + (fwd ? "dn " : "up ") + cls + '" style="top:' + y.toFixed(2) + '%"></div>';
-        // 説明の1行目に、矢印と行き先を書く(「あと○停留所」の前に、どちらへ行くバスかがわかるように)
+        // 説明の文字は線の左に、同じ高さで出す。進む向きは、説明の1行目(▼ ○○行き)と、
+        // 説明とバスの間の大きな矢印で示す(バスの上下に付けると、隣のバス停の丸に重なるため)
+        onTrack += '<div class="tbus ' + cls + '" style="top:' + y.toFixed(2) + '%">🚌</div>';
         const go = (fwd ? "▼ " : "▲ ") + dest + " 行き";
         text = text.replace(new RegExp("^" + dest.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "行き<br>"), "");
         lanes.fwd += '<div class="lbus ' + cls + '" style="top:' + y.toFixed(2) + '%">' +
-          '<div class="txt"><span class="go">' + go + "</span>" + (text ? "<br>" + text : "") + "</div></div>";
+          '<div class="txt"><span class="go">' + go + "</span>" + (text ? "<br>" + text : "") + "</div>" +
+          '<div class="arw">' + (fwd ? "▼" : "▲") + "</div></div>";
       });
     }
     const dots = names.map((n, i) => '<div class="dot' + (n === C.stop ? " here" : "") + '" style="top:' + xOf(i).toFixed(2) + '%"></div>').join("");
@@ -484,6 +486,14 @@
       const rowH = names.clientHeight / n, w = names.clientWidth - 16;
       const px = Math.floor(Math.max(22, Math.min(52, rowH * 0.78, w / len)));
       el.style.setProperty("--nm", px + "px");
+      // バスの説明が、路線図の上下の見出し(○○行き)にはみ出さないように、端では内側へずらす
+      const lanes = el.querySelector(".lanes");
+      el.querySelectorAll(".lbus").forEach((b) => {
+        const h = b.offsetHeight, c = b.offsetTop, H = lanes.clientHeight;
+        let top = c - h / 2;
+        top = Math.max(4, Math.min(top, H - h - 4));
+        b.style.transform = "translateY(" + (top - c) + "px)";
+      });
     });
   }
 
@@ -496,7 +506,7 @@
     const deps = nextKoga(now, perCol * cols);
     const head = '<tr><th colspan="' + (wide ? 2 : 1) + '" class="header_title">' +
       '<div class="text_title"><span class="brand">コガバス</span>接近情報<br /><span class="stopnm">' + esc(C.stop) + "</span></div>" +
-      '<div class="text_time"><span class="clock">' + now.hhmm + "</span> 現在の状況</div></th></tr>";
+      '<div class="text_time"><span class="clock">' + now.hhmm + "</span> 現在</div></th></tr>";
     const end = deps.length ? "" : endRow(now.date, 3);
     const right = useMap
       ? '<td class="va_top mapcell"><div class="mapbox"><div class="maphead">いま バスが走っている場所</div>' +
@@ -570,7 +580,7 @@
     board.innerHTML = '<div class="nnr t18 yatabi" data-w="1920"><table class="disp">' +
       '<tr><th class="header_title"><div class="text_title"><span class="brand">乗り継ぎ案内</span>' +
       esc(C.stop) + " → JR古賀駅</div>" +
-      '<div class="text_time"><span class="clock">' + now.hhmm + "</span> 現在の状況</div></th></tr>" +
+      '<div class="text_time"><span class="clock">' + now.hhmm + "</span> 現在</div></th></tr>" +
       '<tr><td class="va_top"><table class="list"><tr>' + ths + "</tr>" + rows + "</table>" + notice +
       "</td></tr></table></div>";
   }

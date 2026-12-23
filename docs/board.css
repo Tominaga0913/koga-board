@@ -29,7 +29,7 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 .nnr .now.long { white-space: nowrap; }
 .nnr .bin { text-align: center; color: #fff; line-height: 1.05em; }
 .nnr .yki { color: #fff; line-height: 1em; display: inline-block; overflow: hidden; white-space: nowrap; }
-.nnr .kiy { color: var(--sub); line-height: 1em; display: inline-block; overflow: hidden; white-space: nowrap; }
+.nnr .kiy { color: #ddd; line-height: 1em; display: inline-block; overflow: hidden; white-space: nowrap; }   /* 経由は薄い灰色(黄色は目立たせたい所だけに) */
 .nnr .jkn { color: #fff; line-height: 1em; }
 .nnr .now { color: var(--sub); line-height: 1em; }
 .nnr .txtct { text-align: center; }
@@ -61,7 +61,7 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 .nnr.t18 .i_jkn { width: 220px; font-size: 24px; }
 .nnr.t18 .bin { font-size: 36px; }
 .nnr.t18 .yki { font-size: 54px; }
-.nnr.t18 .kiy { font-size: 30px; }
+.nnr.t18 .kiy { font-size: 32px; }
 .nnr.t18 .jkn { font-size: 66px; }
 .nnr.t18 .now { font-size: 40px; }
 .nnr.t18 .now.long { font-size: 28px; }
@@ -147,7 +147,7 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 .nnr .lined .lbus { position: absolute; right: 6px; transform: translateY(-50%); display: flex; align-items: center; z-index: 2; }
 .nnr .lined .lbus .txt { font-size: 30px; line-height: 1.15em; color: #fff; background: #e60012; border-radius: 8px;
   padding: 4px 12px; text-align: right; white-space: nowrap; }
-.nnr .lined .lbus .arw { font-size: 34px; color: #e60012; margin-left: 4px; }
+.nnr .lined .lbus .arw { font-size: 46px; line-height: 1em; color: #fff; margin-left: 6px; }
 .nnr .lined .lbus.other .txt, .nnr .lined .lbus.idle .txt { background: #666; font-size: 26px; }
 .nnr .lined .lbus.other .arw, .nnr .lined .lbus.idle .arw { color: #888; }
 .nnr .lined .lmsg { position: absolute; left: 8px; width: calc(40% - 24px); top: 50%; transform: translateY(-50%); text-align: center; background: #333;
@@ -202,6 +202,12 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 /* バスの位置がわかる便: 行き先 / 経由 / あと○停留所 の3行 */
 .nnr td.has-rt .kiy.rt { margin-top: 6px; }
 .nnr.t16 td.has-rt .yki { font-size: 44px; }
-.nnr.t16 td.has-rt .kiy:not(.rt) { font-size: 26px; }
+.nnr.t16 td.has-rt .kiy:not(.rt) { font-size: 30px; }
 .nnr.t16 td.has-rt .kiy.rt:not(.stale) { font-size: 30px; }
 .nnr.t18 td.has-rt .kiy.rt:not(.stale) { font-size: 36px; }
+/* 行き先の欄: 左の罫線にくっつかないように余白を入れる */
+.nnr .list td.gyo:not(.bin):not(.txtct) { padding-left: 14px; }
+/* 遅れの赤・位置の黄色の札の文字色は今までどおり(.kiy の色を変えても、札の中は変えない) */
+.nnr .kiy.rt { color: #000; }
+.nnr .kiy.rt.late { color: #fff; }
+.nnr .kiy.rt.stale { color: #bbb; }
