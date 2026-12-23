@@ -125,7 +125,7 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 .nnr .lined { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .nnr .lined .lhead { flex: none; height: 44px; line-height: 44px; font-size: 30px; color: #ccc; padding-left: 14px; }
 .nnr .lined .lbody { flex: 1; display: flex; min-height: 0; }
-.nnr .lined .lanes { position: relative; width: 36%; flex: none; }
+.nnr .lined .lanes { position: relative; width: 40%; flex: none; }
 .nnr .lined .track { position: relative; width: 90px; flex: none; }
 .nnr .lined .names { position: relative; flex: 1; }
 /* 線とバス停の丸 */
@@ -150,9 +150,18 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 .nnr .lined .lbus .arw { font-size: 34px; color: #e60012; margin-left: 4px; }
 .nnr .lined .lbus.other .txt, .nnr .lined .lbus.idle .txt { background: #666; font-size: 26px; }
 .nnr .lined .lbus.other .arw, .nnr .lined .lbus.idle .arw { color: #888; }
-.nnr .lined .lmsg { position: absolute; left: 8px; width: calc(36% - 24px); top: 50%; transform: translateY(-50%); text-align: center; background: #333;
+.nnr .lined .lmsg { position: absolute; left: 8px; width: calc(40% - 24px); top: 50%; transform: translateY(-50%); text-align: center; background: #333;
   color: #fff; font-size: 30px; line-height: 1.3em; padding: 10px 14px; border-radius: 10px; border: 3px solid #fff; box-sizing: border-box; }
 
+/* 進む向きの矢印(バスの絵の、進む側に付ける) */
+.nnr .lined .tarw { position: absolute; left: 45px; width: 0; height: 0; margin-left: -22px; z-index: 5;
+  border-left: 22px solid transparent; border-right: 22px solid transparent; }
+.nnr .lined .tarw.dn { margin-top: 38px; border-top: 30px solid #ffeb3b; }
+.nnr .lined .tarw.up { margin-top: -68px; border-bottom: 30px solid #ffeb3b; }
+.nnr .lined .tarw.other.dn, .nnr .lined .tarw.idle.dn { border-top-color: #aaa; }
+.nnr .lined .tarw.other.up, .nnr .lined .tarw.idle.up { border-bottom-color: #aaa; }
+.nnr .lined .lbus .go { color: #ffeb3b; font-weight: bold; }
+.nnr .lined .lbus.other .go, .nnr .lined .lbus.idle .go { color: #fff; }
 /* 凡例(記号の意味) */
 .nnr .lined .legend { flex: none; display: flex; justify-content: space-around; align-items: center; height: 58px;
   border-top: 3px solid #444; font-size: 28px; color: #fff; white-space: nowrap; }

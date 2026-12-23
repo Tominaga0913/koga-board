@@ -449,11 +449,14 @@
         const y = xOf(pos);
         // 路線図は縦向き(上から下へバス停が並ぶ)。バスの絵は線の上の、バスがいる場所にぴったり置き、
         // 説明の文字は線の左に、同じ高さで出す(▼ 下へ向かう / ▲ 上へ向かう)
-        onTrack += '<div class="tbus ' + cls + '" style="top:' + y.toFixed(2) + '%">🚌</div>';
-        if (text) {
-          lanes.fwd += '<div class="lbus ' + cls + '" style="top:' + y.toFixed(2) + '%">' +
-            '<div class="txt">' + text + '</div><div class="arw">' + (fwd ? "▼" : "▲") + "</div></div>";
-        }
+        // 進む向き: バスの絵の、進む側に大きな矢印を付ける(下へ進むなら下、上へ進むなら上)
+        onTrack += '<div class="tbus ' + cls + '" style="top:' + y.toFixed(2) + '%">🚌</div>' +
+          '<div class="tarw ' + (fwd ? "dn " : "up ") + cls + '" style="top:' + y.toFixed(2) + '%"></div>';
+        // 説明の1行目に、矢印と行き先を書く(「あと○停留所」の前に、どちらへ行くバスかがわかるように)
+        const go = (fwd ? "▼ " : "▲ ") + dest + " 行き";
+        text = text.replace(new RegExp("^" + dest.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "行き<br>"), "");
+        lanes.fwd += '<div class="lbus ' + cls + '" style="top:' + y.toFixed(2) + '%">' +
+          '<div class="txt"><span class="go">' + go + "</span>" + (text ? "<br>" + text : "") + "</div></div>";
       });
     }
     const dots = names.map((n, i) => '<div class="dot' + (n === C.stop ? " here" : "") + '" style="top:' + xOf(i).toFixed(2) + '%"></div>').join("");
