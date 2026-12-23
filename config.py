@@ -21,11 +21,10 @@ SETTINGS_GID = "1317303399"
 REALTIME_URL = "api/realtime.php"
 
 # 公開URL(GitHub Pages など、自分のPC以外)で開いたときに読むクラウドの URL。
-# 先生の仲介サーバーにつないだ Render ができたら、次のように入れて作り直す:
-#   REALTIME_CLOUD_URL = "https://koga-board-api.onrender.com/realtime.php"
-# 空のあいだは、公開URLでも REALTIME_URL を読む(読めなければ時刻表どおりに表示)。
+# Render の realtime.php は、DBに届かないときは研究室の公開ページ(remilab)から読む。
+# 空にすると、公開URLでも REALTIME_URL を読む(読めなければ時刻表どおりに表示)。
 # 自分のPC(localhost)で開いたときは、いつも REALTIME_URL(XAMPP)を読む。
-REALTIME_CLOUD_URL = ""
+REALTIME_CLOUD_URL = "https://koga-board-api.onrender.com/realtime.php"
 
 # 青柳・コスモス館・古賀駅(コガバス + 西鉄バスの切り替え表示)
 # stop          : コガバスのバス停名(GTFSの stop_name と同じ文字)

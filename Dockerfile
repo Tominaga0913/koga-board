@@ -1,6 +1,7 @@
 # 「何停前」を返す PHP(docs/api/realtime.php)を Render などのクラウドで動かすための設定。
 # 発車標の画面そのものは GitHub Pages で公開し、ここでは API だけを動かす。
 # DB の接続情報は Render の Environment(環境変数)に PGHOST / PGPORT / PGDATABASE / PGUSER / PGPASSWORD を入れる。
+# DBに届かないときは、研究室の公開ページ(remilab.is.kyusan-u.ac.jp)から読む(パスワード不要)。
 FROM php:8.2-apache
 
 # PostgreSQL に接続するための部品を入れる
