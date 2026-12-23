@@ -1,7 +1,7 @@
 /* コガバス発車標(GitHub Pages 版)の見た目。
    西鉄「バスナビジョン」のテンプレート(16: 縦長1列 / 18: 横長2列)と同じ並び・大きさで、
    自分たちの画面だとわかるよう色は緑にしている(色を変えるときは --frame を書き換える)。 */
-:root { --frame: #1f9d55; --sub: #ffd54a; }
+:root { --frame: #1f9d55; --sub: #ffd54a; --here: #ffe100; }   /* --here: 路線図の「いま ここ」だけに使う色 */
 /* ページの高さ = 画面の高さ(拡大した表が、ページの元の高さで切れないように) */
 html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: var(--frame); }
 
@@ -39,7 +39,7 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 .nnr .empty { padding: 40px; font-size: 48px; text-align: center; }
 
 /* テンプレート16(縦長) */
-.nnr.t16 .header_title { font-size: 34px; height: 50px; line-height: 1em; }
+.nnr.t16 .header_title { font-size: 34px; height: 50px; line-height: 1em; padding: 6px 6px 4px; }
 .nnr.t16 .i_bin { width: 155px; font-size: 20px; }
 .nnr.t16 .i_yk { font-size: 20px; }
 .nnr.t16 .i_jkn { width: 255px; font-size: 20px; }
@@ -54,7 +54,7 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 /* テンプレート18(横長) */
 /* 横幅は画面いっぱいに(16:9 の画面でも右が空かないように)。最低でも元の 1920px */
 .nnr.t18 .disp { width: 100%; min-width: 1920px; }
-.nnr.t18 .header_title { font-size: 48px; height: 96px; line-height: 1em; padding: 6px 6px 0 6px; }
+.nnr.t18 .header_title { font-size: 48px; height: 96px; line-height: 1em; padding: 8px 6px 6px 6px; }
 .nnr.t18 .list th { height: 34px; font-size: 26px; }
 .nnr.t18 .i_bin { width: 190px; font-size: 26px; }
 .nnr.t18 .i_yk { font-size: 26px; }
@@ -132,12 +132,12 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 .nnr .lined .bar { position: absolute; top: 0; bottom: 0; left: 37px; width: 16px; background: #4da3ff; border-radius: 8px; }
 .nnr .lined .dot { position: absolute; left: 45px; width: 30px; height: 30px; margin: -15px 0 0 -15px; box-sizing: border-box;
   background: #fff; border: 5px solid #4da3ff; border-radius: 50%; }
-.nnr .lined .dot.here { width: 46px; height: 46px; margin: -23px 0 0 -23px; background: #e60012; border: 6px solid #fff; }
+.nnr .lined .dot.here { width: 46px; height: 46px; margin: -23px 0 0 -23px; background: var(--here); border: 6px solid #fff; }
 /* バス停の名前(横書き) */
 .nnr .lined .nm { position: absolute; left: 0; transform: translateY(-50%); display: flex; align-items: center;
   white-space: nowrap; font-size: var(--nm, 36px); line-height: 1.1em; color: #fff; }
-.nnr .lined .nm.here .yoko { background: #e60012; padding: 2px 10px; border-radius: 8px; border: 3px solid #fff; }
-.nnr .lined .koko { font-size: .62em; color: #e60012; background: #fff; border-radius: 8px; padding: 2px 8px; margin-right: 8px; }
+.nnr .lined .nm.here .yoko { background: var(--here); color: #000; padding: 2px 10px; border-radius: 8px; border: 3px solid #fff; }
+.nnr .lined .koko { font-size: .62em; color: #000; background: #fff; border-radius: 8px; padding: 2px 8px; margin-right: 8px; }
 /* 線の上のバス(バスがいる場所にぴったり置く。バス停の丸の上に重なる) */
 .nnr .lined .tbus { position: absolute; left: 45px; width: 72px; height: 72px; margin: -36px 0 0 -36px; z-index: 4;
   box-sizing: border-box; border-radius: 50%; background: #e60012; border: 5px solid #fff;
@@ -156,18 +156,18 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 /* 進む向きの矢印(バスの絵の、進む側に付ける) */
 .nnr .lined .tarw { position: absolute; left: 45px; width: 0; height: 0; margin-left: -22px; z-index: 5;
   border-left: 22px solid transparent; border-right: 22px solid transparent; }
-.nnr .lined .tarw.dn { margin-top: 38px; border-top: 30px solid #ffeb3b; }
-.nnr .lined .tarw.up { margin-top: -68px; border-bottom: 30px solid #ffeb3b; }
+.nnr .lined .tarw.dn { margin-top: 38px; border-top: 30px solid #fff; }
+.nnr .lined .tarw.up { margin-top: -68px; border-bottom: 30px solid #fff; }
 .nnr .lined .tarw.other.dn, .nnr .lined .tarw.idle.dn { border-top-color: #aaa; }
 .nnr .lined .tarw.other.up, .nnr .lined .tarw.idle.up { border-bottom-color: #aaa; }
-.nnr .lined .lbus .go { color: #ffeb3b; font-weight: bold; }
+.nnr .lined .lbus .go { color: #fff; font-weight: bold; }
 .nnr .lined .lbus.other .go, .nnr .lined .lbus.idle .go { color: #fff; }
 /* 凡例(記号の意味) */
 .nnr .lined .legend { flex: none; display: flex; justify-content: space-around; align-items: center; height: 58px;
   border-top: 3px solid #444; font-size: 28px; color: #fff; white-space: nowrap; }
 .nnr .lined .legend span { display: flex; align-items: center; }
 .nnr .lined .lg { display: inline-block; box-sizing: border-box; border-radius: 50%; margin-right: 8px; font-style: normal; }
-.nnr .lined .lg.here { width: 34px; height: 34px; background: #e60012; border: 5px solid #fff; }
+.nnr .lined .lg.here { width: 34px; height: 34px; background: var(--here); border: 5px solid #fff; }
 .nnr .lined .lg.stop { width: 28px; height: 28px; background: #fff; border: 5px solid #4da3ff; }
 .nnr .lined .lg.bus { width: 46px; height: 46px; background: #e60012; border: 4px solid #fff; font-size: 24px; line-height: 38px; text-align: center; }
 .nnr .lined .lg.bus.other { background: #777; }
@@ -192,3 +192,16 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
   border: 0; border-radius: 10px; background: var(--frame); color: #fff; cursor: pointer; }
 #sw-panel button.sub { background: #888; font-size: 16px; padding: 8px 20px; margin-left: 8px; }
 #sw-panel.hidden { display: none; }
+
+/* 左上のバス停の名前(いちばん大事な情報の一つなので、大きく、上の行と離す) */
+.nnr .stopnm { display: inline-block; margin-top: .18em; line-height: 1.05em; }
+.nnr.t18 .stopnm { font-size: 56px; }
+.nnr.t16 .stopnm { font-size: 44px; }
+.nnr.t16:not(.yatabi) .header_title { height: 108px; }
+.nnr.t18:not(.yatabi) .header_title { height: 124px; }
+/* バスの位置がわかる便: 行き先 / 経由 / あと○停留所 の3行 */
+.nnr td.has-rt .kiy.rt { margin-top: 6px; }
+.nnr.t16 td.has-rt .yki { font-size: 44px; }
+.nnr.t16 td.has-rt .kiy:not(.rt) { font-size: 26px; }
+.nnr.t16 td.has-rt .kiy.rt:not(.stale) { font-size: 30px; }
+.nnr.t18 td.has-rt .kiy.rt:not(.stale) { font-size: 36px; }

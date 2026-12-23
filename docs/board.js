@@ -35,7 +35,8 @@
     return mm ? "あと" + h + "時間" + mm + "分" : "あと" + h + "時間";
   };
   // 「あと1時間○分」「まもなく発車」は長いので、少し小さい文字で1行に収める
-  const nowSpan = (m) => '<span class="now' + (m >= 60 || m <= 0 ? " long" : "") + '">' + leftText(m) + "</span>";
+  // 1時間以上先は、時刻だけで十分なので「あと○時間○分」は出さない
+  const nowSpan = (m) => (m >= 60 ? "" : '<span class="now' + (m <= 0 ? " long" : "") + '">' + leftText(m) + "</span>");
   // 「明日」または「11月24日(月)」
   const dayLabel = (iso, today) => {
     if (iso === addDays(today, 1)) return "明日";
@@ -255,9 +256,8 @@
     if (s.stale) return '<span class="kiy rt stale">位置情報なし</span>';
     if (s.n <= 0) return '<span class="kiy rt">発車しました</span>';
     const late = s.late >= LATE_MIN;
-    // 横長(2列)は欄が狭いので、遅れを出すときは「○つ前を通過」と短くする
-    const words = late && C.template === 18 ? "つ前を通過" : "つ前の停留所を通過";
-    return '<span class="kiy rt"><span class="rtn">' + s.n + "</span>" + words + "</span>" +
+    // 路線図と同じ「あと○停留所」で書く(「10つ前」のような言い方にならないように)
+    return '<span class="kiy rt">あと<span class="rtn">' + s.n + "</span>停留所</span>" +
       (late ? '<span class="kiy rt late">約<span class="rtn">' + s.late + "</span>分遅れ</span>" : "");
   };
 
@@ -317,9 +317,10 @@
     if (end) count -= 1;
     deps.slice(0, count).forEach((d) => {
       html += '<tr><td class="gyo bin">' + esc(d.route) + "</td>" +
-        '<td class="gyo"><span class="yki">' + esc(d.dest) + "</span><br/>" +
-        // バスの位置がわかる便は「○つ前の停留所を通過」、わからない便は経由するバス停
-        (d.rt ? rtText(d.rt) : '<span class="kiy">' + (d.via ? esc(d.via) + " 経由" : "&#12288;") + "</span>") + "</td>" +
+        // 経由するバス停はいつも出し、バスの位置がわかる便は、その下に「あと○停留所」も出す
+        '<td class="gyo' + (d.rt ? " has-rt" : "") + '"><span class="yki">' + esc(d.dest) + "</span><br/>" +
+        '<span class="kiy">' + (d.via ? esc(d.via) + " 経由" : "&#12288;") + "</span>" +
+        (d.rt ? "<br/>" + rtText(d.rt) : "") + "</td>" +
         '<td class="gyo txtct' + (d.est ? " delayed" : "") + '"><span class="jkn">' + d.time + "</span><br/>" +
         // 遅れているときは、所定時刻の下に到着見込みを出し、「あと○分」も見込みの時刻で数える
         (d.est ? '<span class="est">見込 ' + d.est + "</span><br/>" : "") +
@@ -494,7 +495,7 @@
     const perCol = wide ? 5 : tallLine ? (many ? 7 : 10) : 15, cols = wide && !useMap && !useLine ? 2 : 1;
     const deps = nextKoga(now, perCol * cols);
     const head = '<tr><th colspan="' + (wide ? 2 : 1) + '" class="header_title">' +
-      '<div class="text_title"><span class="brand">コガバス</span>接近情報<br />' + esc(C.stop) + "</div>" +
+      '<div class="text_title"><span class="brand">コガバス</span>接近情報<br /><span class="stopnm">' + esc(C.stop) + "</span></div>" +
       '<div class="text_time"><span class="clock">' + now.hhmm + "</span> 現在の状況</div></th></tr>";
     const end = deps.length ? "" : endRow(now.date, 3);
     const right = useMap
