@@ -189,6 +189,7 @@
       .then((j) => { data = j; drawBase(); if (last !== undefined) update(last); })
       .catch(() => setMsg("地図のデータを読めませんでした"));
 
-    return { update: update, resize: resize, map: map, realtime: () => data && data.realtime };
+    return { update: update, resize: resize, map: map, realtime: () => data && (data.realtimeCloud && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
+      ? data.realtimeCloud : data.realtime) };
   };
 })();

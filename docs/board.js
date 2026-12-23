@@ -3,6 +3,8 @@
 (function () {
   "use strict";
   const C = window.BOARD;
+  // 自分のPC(XAMPP)以外で開いたときは、クラウド(Render)の realtime.php を読む(設定してあれば)
+  if (C.realtimeCloud && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) C.realtime = C.realtimeCloud;
   const REFRESH_MS = 15000;          // 残り時間を計算し直す間隔
   const board = document.getElementById("board");
   let data = null;
@@ -527,6 +529,7 @@
     });
   }
 
+  const ROW16 = 123;   // 縦長の画面の時刻表1行の高さ(119px + 罫線)
   function renderKoga() {
     const now = jstNow();
     const wide = C.template === 18;
@@ -534,6 +537,9 @@
     const many = tallLine && data.line.stops.length > 14;      // バス停が多い路線図(コスモス館)は、時刻表を減らして図を広く
     const perCol = wide ? 5 : tallLine ? (many ? 7 : 10) : 15, cols = wide && !useMap && !useLine ? 2 : 1;
     const deps = nextKoga(now, perCol * cols);
+    // 縦長で路線図を出す画面は、残りの便が少ないときは空の行を出さず、そのぶん路線図を大きくする(最低3行)
+    const rows = tallLine ? Math.max(3, Math.min(perCol, deps.length || 1)) : perCol;
+    const lineH = (many ? 1090 : 790) + (perCol - rows) * ROW16;
     const head = '<tr><th colspan="' + (wide ? 2 : 1) + '" class="header_title">' +
       '<div class="text_title"><span class="brand">コガバス</span>接近情報<br /><span class="stopnm">' + esc(C.stop) + "</span></div>" +
       '<div class="text_time"><span class="clock">' + now.hhmm + "</span> 現在</div></th></tr>";
@@ -547,8 +553,8 @@
       : '<td class="va_top">' + kogaList(deps.slice(perCol), perCol, "right") + "</td>";
     const body = wide
       ? '<tr><td class="va_top">' + kogaList(deps.slice(0, perCol), perCol, "left", end) + "</td>" + right + "</tr>"
-      : '<tr><td class="va_top">' + kogaList(deps, perCol, "left", end) + "</td></tr>" +
-        (tallLine ? '<tr><td class="va_top mapcell linecell"' + (many ? ' style="height:1090px"' : "") + '><div class="mapbox"><div class="maphead">いま バスがいる場所</div>' +
+      : '<tr><td class="va_top">' + kogaList(deps, rows, "left", end) + "</td></tr>" +
+        (tallLine ? '<tr><td class="va_top mapcell linecell" style="height:' + lineH + 'px"><div class="mapbox"><div class="maphead">いま バスがいる場所</div>' +
           '<div class="mapslot lineslot">' + lineHtml(now) + "</div></div></td></tr>" : "");
     let note = "";
     if (now.date > data.last) note = '<div class="credit">※ 時刻表データの期限が切れています。新しい時刻表に更新してください。</div>';

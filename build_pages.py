@@ -13,7 +13,7 @@ import re
 from datetime import date, timedelta
 from pathlib import Path
 
-from config import NOTICES_CSV_URL, REALTIME_URL, SETTINGS_GID, SITES, SWITCH_SECONDS, YATABI
+from config import NOTICES_CSV_URL, REALTIME_CLOUD_URL, REALTIME_URL, SETTINGS_GID, SITES, SWITCH_SECONDS, YATABI
 
 # 「切り替え設定」タブの CSV の URL(お知らせの URL の gid だけ差し替える)
 SETTINGS_CSV_URL = re.sub(r"gid=\d+", "gid=" + str(SETTINGS_GID), NOTICES_CSV_URL) if SETTINGS_GID and NOTICES_CSV_URL else ""
@@ -254,6 +254,7 @@ def map_data():
         route_heads.setdefault(rname[t["route_id"]], set()).add(t.get("trip_headsign", ""))
     return {
         "realtime": REALTIME_URL,
+        "realtimeCloud": REALTIME_CLOUD_URL,
         "lines": lines,
         "stops": list(seen.values()),
         "routeStops": {r: sorted(s) for r, s in route_stops.items()},
@@ -318,7 +319,7 @@ def main():
             encoding="utf-8")
         conf = {"kind": "koga", "data": f"data/{name}.json", "stop": site["stop"], "area": AREAS[name], "noticesCsv": NOTICES_CSV_URL, "settingsCsv": SETTINGS_CSV_URL,
                 "template": site["nnr_template"], "nnr": site["nishitetsu_url"], "sec": SWITCH_SECONDS,
-                "realtime": REALTIME_URL,
+                "realtime": REALTIME_URL, "realtimeCloud": REALTIME_CLOUD_URL,
                 # "line" = 路線図(横長は時刻表の右、縦長は下) / True = 地図(横長だけ) / なし = 時刻表だけ
                 "map": site.get("map") or False,
                 "routes": site["routes"]}
