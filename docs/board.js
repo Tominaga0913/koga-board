@@ -298,7 +298,11 @@
     });
     found.sort((a, b) => a[0] - b[0]);
     return found.slice(0, limit).map(([sec, r, h, v, t, q]) => {
-      const rs = rtStatus(data.trips && data.trips[t], q, now.sec);
+      // 時刻表の「あと○停留所」は、その便が走り始めてから出す。
+      // 前の便で終点へ向かっている(折り返して来る)うちは出さない(別のバスが近くにいるように見えるため)
+      const me = rt && data.trips && rt.trips[data.trips[t]];
+      const running = me && me.seq > 0 && me.seq < 9999;
+      const rs = running ? rtStatus(data.trips[t], q, now.sec) : null;
       // 到着見込み = 所定時刻 + 遅れ(資料32ページ「到着見込み」)。遅れが小さいときは所定時刻どおりとみなす
       const late = rs && !rs.stale && rs.n >= 1 && rs.late >= LATE_MIN ? rs.late : 0;
       const est = sec + late * 60;
@@ -458,8 +462,7 @@
         const go = (fwd ? "▼ " : "▲ ") + dest + " 行き";
         text = text.replace(new RegExp("^" + dest.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "行き<br>"), "");
         lanes.fwd += '<div class="lbus ' + cls + '" style="top:' + y.toFixed(2) + '%">' +
-          '<div class="txt"><span class="go">' + go + "</span>" + (text ? "<br>" + text : "") + "</div>" +
-          '<div class="arw">' + (fwd ? "▼" : "▲") + "</div></div>";
+          '<div class="txt"><span class="go">' + go + "</span>" + (text ? "<br>" + text : "") + "</div></div>";
       });
     }
     const dots = names.map((n, i) => '<div class="dot' + (n === C.stop ? " here" : "") + '" style="top:' + xOf(i).toFixed(2) + '%"></div>').join("");
