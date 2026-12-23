@@ -201,8 +201,14 @@ def line_data(route_names):
 
     pats = sorted(set(trip_pat.values()))
     index = {p: i for i, p in enumerate(pats)}
+    # バス停の位置(のりばが2つあるバス停は真ん中)。バスのGPSの位置と比べて、バス停にいるかを決めるのに使う
+    acc = {}
+    for s in stops:
+        if s["stop_name"] in stops_line:
+            acc.setdefault(s["stop_name"], []).append((float(s["stop_lat"]), float(s["stop_lon"])))
+    pos = {n: [round(sum(a for a, _ in v) / len(v), 6), round(sum(b for _, b in v) / len(v), 6)] for n, v in acc.items()}
     return {"stops": stops_line, "pats": [list(p) for p in pats],
-            "trips": {t: index[p] for t, p in trip_pat.items()}, "multi": len(lines) >= 2}
+            "trips": {t: index[p] for t, p in trip_pat.items()}, "multi": len(lines) >= 2, "pos": pos}
 
 
 def map_data():

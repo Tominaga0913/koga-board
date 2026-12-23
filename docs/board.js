@@ -385,9 +385,13 @@
   }
 
   // ---------- 時刻表の右側の路線図(config の "map" が "line" のとき) ----------
-  // バス停を左から右へ一列に並べ(数直線のように)、その上下にバスを出す。
-  //   上の段 … 右(例: コスモス館)へ向かうバス  /  下の段 … 左(例: JR古賀駅東口)へ向かうバス
-  // バスの場所は「通過したバス停」と「次のバス停」の真ん中に置く(ro_trip の passed_sequence から)
+  // バス停を上から下へ一列に並べ、線の上にバスを出す。バスの場所は「通過したバス停」と「次のバス停」の間で、
+  // バスのGPSの位置(なければ時刻表)から決める。バス停に止まっていれば、そのバス停の上に置く
+  // 2地点の距離(m)。近い距離なので、地球を平らとみなして計算する
+  const meters = (la1, lo1, la2, lo2) => {
+    const dy = (la1 - la2) * 111000, dx = (lo1 - lo2) * 111000 * Math.cos(la1 * Math.PI / 180);
+    return Math.sqrt(dx * dx + dy * dy);
+  };
   function lineHtml(now) {
     const ln = data.line;
     if (!ln) return "";
@@ -421,7 +425,24 @@
           const p = Math.min(trips[id].seq, pat.length);     // 通過したバス停(1から数える)
           const i0 = names.indexOf(pat[p - 1]), i1 = p < pat.length ? names.indexOf(pat[p]) : i0;
           if (i0 < 0) return;
-          pos = i1 >= 0 ? (i0 + i1) / 2 : i0;
+          // 2つのバス停の間のどこにいるか。バスのGPSの位置がわかれば、それで決める:
+          //   バス停から 50m 以内 → そのバス停の上(止まっている)
+          //   それ以外 → 2つのバス停までの距離の割合の位置(端は通過したように見えるので 15%〜85%)
+          // GPSがないときは、時刻表の予定時刻から見積もる(次のバス停の時刻に近いほど先へ)
+          let frac = 0.5;
+          const g = (rt.buses || []).find((x) => String(x.bus) === String(bus) && x.fresh);
+          const P = ln.pos || {}, s0 = P[pat[p - 1]], s1 = p < pat.length ? P[pat[p]] : null;
+          if (g && s0) {
+            const d0 = meters(g.lat, g.lon, s0[0], s0[1]), d1 = s1 ? meters(g.lat, g.lon, s1[0], s1[1]) : Infinity;
+            if (d0 <= 50) frac = 0;
+            else if (d1 <= 50) frac = 1;
+            else if (s1) frac = Math.min(0.85, Math.max(0.15, d0 / (d0 + d1)));
+          } else {
+            const tm = (data.times && data.times[id]) || [];
+            const a = tm.find((x) => x[0] === trips[id].seq), z = tm.find((x) => x[0] > trips[id].seq);
+            if (a && z && z[1] > a[1]) frac = Math.min(0.85, Math.max(0.15, (now.sec - a[1]) / (z[1] - a[1])));
+          }
+          pos = i1 >= 0 ? i0 + (i1 - i0) * frac : i0;
         } else {
           pos = names.indexOf(pat[0]);                       // 始発のバス停で発車を待っている
           if (pos < 0) return;
@@ -456,12 +477,11 @@
         }
         const y = xOf(pos);
         // 路線図は縦向き(上から下へバス停が並ぶ)。バスの絵は線の上の、バスがいる場所にぴったり置き、
-        // 説明の文字は線の左に、同じ高さで出す。進む向きは、説明の1行目(▼ ○○行き)と、
-        // 説明とバスの間の大きな矢印で示す(バスの上下に付けると、隣のバス停の丸に重なるため)
-        onTrack += '<div class="tbus ' + cls + '" style="top:' + y.toFixed(2) + '%">🚌</div>';
+        // 説明の文字は線の左に、同じ高さで出す。進む向きは、説明の1行目(▼ ○○行き)で示す
+        onTrack += '<div class="tbus ' + cls + '" data-bus="' + esc(bus) + '" style="top:' + y.toFixed(2) + '%">🚌</div>';
         const go = (fwd ? "▼ " : "▲ ") + dest + " 行き";
         text = text.replace(new RegExp("^" + dest.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "行き<br>"), "");
-        lanes.fwd += '<div class="lbus ' + cls + '" style="top:' + y.toFixed(2) + '%">' +
+        lanes.fwd += '<div class="lbus ' + cls + '" data-bus="' + esc(bus) + '" style="top:' + y.toFixed(2) + '%">' +
           '<div class="txt"><span class="go">' + go + "</span>" + (text ? "<br>" + text : "") + "</div></div>";
       });
     }
@@ -477,6 +497,25 @@
       '<div class="names">' + labels + "</div></div>" +
       '<div class="lhead">▼ ' + esc(names[N - 1]) + word + "</div>" +
       (msg ? '<div class="lmsg">' + msg + "</div>" : "") + "</div>";
+  }
+  // バスの絵と説明を、前に出した位置から今の位置へ、すべるように動かす。
+  // 画面は描き直すたびに作り直すので、前の位置を覚えておく。西鉄の画面と切り替えてページを
+  // 開き直しても続きから動くように、ブラウザのタブに覚えさせる(sessionStorage)
+  const GLIDE_KEY = "koga-board-glide-" + C.area;
+  let glide = {};
+  try { glide = JSON.parse(sessionStorage.getItem(GLIDE_KEY) || "{}"); } catch (e) { glide = {}; }
+  function glideBuses(el) {
+    const next = {};
+    el.querySelectorAll(".tbus[data-bus], .lbus[data-bus]").forEach((b) => {
+      const key = b.className.split(" ")[0] + ":" + b.dataset.bus, to = b.style.top;
+      next[key] = to;
+      const from = glide[key];
+      if (from && from !== to && b.animate) {
+        b.animate([{ top: from }, { top: to }], { duration: 1500, easing: "ease-in-out" });
+      }
+    });
+    glide = next;
+    try { sessionStorage.setItem(GLIDE_KEY, JSON.stringify(glide)); } catch (e) { /* よい */ }
   }
   // バス停の名前の大きさ: 1行の高さと、名前の欄の幅に入る範囲で、いちばん大きく(画面に出してから測る)
   function sizeLine() {
@@ -494,6 +533,7 @@
         top = Math.max(4, Math.min(top, H - h - 4));
         b.style.transform = "translateY(" + (top - c) + "px)";
       });
+      glideBuses(el);
     });
   }
 
