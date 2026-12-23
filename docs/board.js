@@ -446,39 +446,46 @@
         } else if (!b.run) {
           cls = "idle"; text = esc(pat[0]) + "で<br>" + esc(trips[id].start) + "に発車";   // どのバス停で待っているかも書く
         }
-        const x = xOf(pos);
-        const anchor = x < 22 ? " al" : x > 78 ? " ar" : "";  // 端では、はみ出さないように寄せる
-        // バスの絵は線の上(バス停の丸と同じ高さ)の、バスがいる場所にぴったり置く。
-        // 説明の文字は、右へ向かうバスは上、左へ向かうバスは下に付ける(端では、はみ出さないように寄せる)
-        onTrack += '<div class="tbus ' + cls + '" style="left:' + x.toFixed(2) + '%">🚌</div>';
+        const y = xOf(pos);
+        // 路線図は縦向き(上から下へバス停が並ぶ)。バスの絵は線の上の、バスがいる場所にぴったり置き、
+        // 説明の文字は線の左に、同じ高さで出す(▼ 下へ向かう / ▲ 上へ向かう)
+        onTrack += '<div class="tbus ' + cls + '" style="top:' + y.toFixed(2) + '%">🚌</div>';
         if (text) {
-          lanes[fwd ? "fwd" : "rev"] += '<div class="lbus ' + cls + anchor + '" style="left:' + x.toFixed(2) + '%">' +
-            '<div class="txt">' + (fwd ? text + " ▶" : "◀ " + text) + "</div></div>";
+          lanes.fwd += '<div class="lbus ' + cls + '" style="top:' + y.toFixed(2) + '%">' +
+            '<div class="txt">' + text + '</div><div class="arw">' + (fwd ? "▼" : "▲") + "</div></div>";
         }
       });
     }
-    const dots = names.map((n, i) => '<div class="dot' + (n === C.stop ? " here" : "") + '" style="left:' + xOf(i).toFixed(2) + '%"></div>').join("");
-    const labels = names.map((n, i) => '<div class="nm' + (n === C.stop ? " here" : "") + '" style="left:' + xOf(i).toFixed(2) + '%">' +
-      (n === C.stop ? '<span class="koko">いま<br>ここ</span>' : "") + '<span class="tate">' + esc(n) + "</span></div>").join("");
-    // 段の案内: 1路線なら「○○行き」、2路線をつないだ図なら「○○方面」(途中のバス停が終点のバスもあるため)
+    const dots = names.map((n, i) => '<div class="dot' + (n === C.stop ? " here" : "") + '" style="top:' + xOf(i).toFixed(2) + '%"></div>').join("");
+    const labels = names.map((n, i) => '<div class="nm' + (n === C.stop ? " here" : "") + '" style="top:' + xOf(i).toFixed(2) + '%">' +
+      (n === C.stop ? '<span class="koko">いま ここ</span>' : "") + '<span class="yoko">' + esc(n) + "</span></div>").join("");
+    // 向きの案内: 1路線なら「○○行き」、2路線をつないだ図なら「○○方面」(途中のバス停が終点のバスもあるため)
     const word = ln.multi ? " 方面" : " 行き";
-    // バス停の名前の大きさ: 横は1つぶんの幅、縦はいちばん長い名前が入る範囲で、いちばん大きく(最大52px)
-    const W = C.template === 18 ? 940 : 1270, H = 430;
-    const maxLen = Math.max(...names.map((n) => n.length));
-    const nm = Math.max(24, Math.min(52, Math.floor(W / N * 0.62), Math.floor(H / maxLen)));
-    return '<div class="lined" style="--nm:' + nm + 'px">' +
-      '<div class="lane top"><span class="lname r">' + esc(names[N - 1]) + word + " ▶</span>" + lanes.fwd + "</div>" +
+    return '<div class="lined" data-n="' + N + '" data-len="' + Math.max(...names.map((n) => n.length + (n === C.stop ? 4 : 0))) + '">' +
+      '<div class="lhead">▲ ' + esc(names[0]) + word + "</div>" +
+      '<div class="lbody"><div class="lanes">' + lanes.fwd + "</div>" +
       '<div class="track"><div class="bar"></div>' + dots + onTrack + "</div>" +
-      '<div class="lane bot"><span class="lname l">◀ ' + esc(names[0]) + word + "</span>" + lanes.rev + "</div>" +
-      '<div class="names">' + labels + "</div>" +
+      '<div class="names">' + labels + "</div></div>" +
+      '<div class="lhead">▼ ' + esc(names[N - 1]) + word + "</div>" +
       (msg ? '<div class="lmsg">' + msg + "</div>" : "") + "</div>";
+  }
+  // バス停の名前の大きさ: 1行の高さと、名前の欄の幅に入る範囲で、いちばん大きく(画面に出してから測る)
+  function sizeLine() {
+    document.querySelectorAll(".lined").forEach((el) => {
+      const names = el.querySelector(".names"), n = Number(el.dataset.n), len = Number(el.dataset.len);
+      if (!names || !n) return;
+      const rowH = names.clientHeight / n, w = names.clientWidth - 16;
+      const px = Math.floor(Math.max(22, Math.min(52, rowH * 0.78, w / len)));
+      el.style.setProperty("--nm", px + "px");
+    });
   }
 
   function renderKoga() {
     const now = jstNow();
     const wide = C.template === 18;
     const tallLine = !wide && useLine && data.line;           // 縦長の画面で、時刻表の下に路線図を出す
-    const perCol = wide ? 5 : tallLine ? 10 : 15, cols = wide && !useMap && !useLine ? 2 : 1;
+    const many = tallLine && data.line.stops.length > 14;      // バス停が多い路線図(コスモス館)は、時刻表を減らして図を広く
+    const perCol = wide ? 5 : tallLine ? (many ? 7 : 10) : 15, cols = wide && !useMap && !useLine ? 2 : 1;
     const deps = nextKoga(now, perCol * cols);
     const head = '<tr><th colspan="' + (wide ? 2 : 1) + '" class="header_title">' +
       '<div class="text_title"><span class="brand">コガバス</span>接近情報<br />' + esc(C.stop) + "</div>" +
@@ -494,7 +501,7 @@
     const body = wide
       ? '<tr><td class="va_top">' + kogaList(deps.slice(0, perCol), perCol, "left", end) + "</td>" + right + "</tr>"
       : '<tr><td class="va_top">' + kogaList(deps, perCol, "left", end) + "</td></tr>" +
-        (tallLine ? '<tr><td class="va_top mapcell linecell"><div class="mapbox"><div class="maphead">いま バスがいる場所</div>' +
+        (tallLine ? '<tr><td class="va_top mapcell linecell"' + (many ? ' style="height:1090px"' : "") + '><div class="mapbox"><div class="maphead">いま バスがいる場所</div>' +
           '<div class="mapslot lineslot">' + lineHtml(now) + "</div></div></td></tr>" : "");
     let note = "";
     if (now.date > data.last) note = '<div class="credit">※ 時刻表データの期限が切れています。新しい時刻表に更新してください。</div>';
@@ -591,6 +598,7 @@
       if (r.getBoundingClientRect().bottom - top > limit) r.style.display = "none";
     });
     el.style.transform = "scale(" + s + ")";
+    sizeLine();
   }
 
   function render() {
